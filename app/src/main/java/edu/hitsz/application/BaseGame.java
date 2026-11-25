@@ -9,8 +9,10 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 
@@ -28,7 +30,7 @@ import edu.hitsz.R;
  *     <li>run()：lockCanvas → 绘制 → unlockCanvasAndPost。</li>
  * </ul>
  *
- * <p>当前版本完成“背景 + 英雄机”的静态画面验证，同时预留
+ * <p>当前版本完成“背景 + 英雄机”画面与触屏拖动控制，同时预留
  * {@link #updateGame()} 与 {@link #drawGame(Canvas)} 两个钩子，
  * 供后续接入敌机、子弹、碰撞与计分逻辑。</p>
  */
@@ -42,8 +44,8 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** 英雄机宽度占屏幕宽度的比例。 */
     private static final float HERO_WIDTH_RATIO = 0.16f;
 
-    /** 英雄机顶部位置占屏幕高度的比例。 */
-    private static final float HERO_TOP_RATIO = 0.82f;
+    /** 英雄机初始中心位置占屏幕高度的比例。 */
+    private static final float HERO_CENTER_Y_RATIO = 0.87f;
 
     private final SurfaceHolder surfaceHolder;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -65,12 +67,36 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** 背景滚动偏移量。 */
     private float backgroundOffset;
 
+    /** 英雄机中心坐标，由触屏事件更新，绘制线程读取。 */
+    private volatile float heroX;
+    private volatile float heroY;
+    private boolean heroPositionInitialized;
+
     public BaseGame(Context context) {
         super(context);
         surfaceHolder = getHolder();
         surfaceHolder.addCallback(this);
         setFocusable(true);
+        setClickable(true);
         setKeepScreenOn(true);
+
+        // 用 View.OnTouchListener 替换 Windows 版的 HeroController 鼠标监听
+        setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View view, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                    case MotionEvent.ACTION_MOVE:
+                        moveHeroTo(event.getX(), event.getY());
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
     }
 
     /**
@@ -98,6 +124,15 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         screenWidth = width;
         screenHeight = height;
         backgroundOffset = 0f;
+
+        if (!heroPositionInitialized) {
+            heroX = width / 2f;
+            heroY = height * HERO_CENTER_Y_RATIO;
+            heroPositionInitialized = true;
+        } else {
+            // 屏幕尺寸变化后重新限制英雄机位置，避免跑出边界
+            moveHeroTo(heroX, heroY);
+        }
     }
 
     /**
@@ -224,7 +259,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     /**
-     * 按屏幕比例绘制英雄机。
+     * 按屏幕比例绘制英雄机，位置由触屏坐标决定。
      */
     private void drawHero(Canvas canvas) {
         Bitmap hero = heroBitmap;
@@ -232,13 +267,39 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             return;
         }
 
-        float heroWidth = screenWidth * HERO_WIDTH_RATIO;
-        float heroHeight = heroWidth * hero.getHeight() / (float) hero.getWidth();
-        float left = (screenWidth - heroWidth) / 2f;
-        float top = screenHeight * HERO_TOP_RATIO;
+        float heroWidth = getHeroWidth();
+        float heroHeight = getHeroHeight();
+        float left = heroX - heroWidth / 2f;
+        float top = heroY - heroHeight / 2f;
 
         dstRect.set(left, top, left + heroWidth, top + heroHeight);
         canvas.drawBitmap(hero, null, dstRect, paint);
+    }
+
+    /**
+     * 把英雄机中心移动到触屏坐标，并限制在屏幕范围内。
+     */
+    private void moveHeroTo(float x, float y) {
+        if (screenWidth <= 0 || screenHeight <= 0) {
+            return;
+        }
+
+        float halfWidth = getHeroWidth() / 2f;
+        float halfHeight = getHeroHeight() / 2f;
+        heroX = Math.max(halfWidth, Math.min(x, screenWidth - halfWidth));
+        heroY = Math.max(halfHeight, Math.min(y, screenHeight - halfHeight));
+    }
+
+    private float getHeroWidth() {
+        return screenWidth * HERO_WIDTH_RATIO;
+    }
+
+    private float getHeroHeight() {
+        Bitmap hero = heroBitmap;
+        if (hero == null || hero.getWidth() == 0) {
+            return 0f;
+        }
+        return getHeroWidth() * hero.getHeight() / hero.getWidth();
     }
 
     /**
