@@ -3,8 +3,8 @@ package edu.hitsz.basic;
 import android.graphics.Bitmap;
 
 import edu.hitsz.aircraft.AbstractAircraft;
+import edu.hitsz.application.GameConfig;
 import edu.hitsz.application.ImageManager;
-import edu.hitsz.application.Main;
 
 /**
  * 可飞行对象的基类
@@ -49,7 +49,7 @@ public abstract class AbstractFlyingObject {
     public void forward() {
         locationX += speedX;
         locationY += speedY;
-        if (locationX <= 0 || locationX >= Main.WINDOW_WIDTH) {
+        if (locationX <= 0 || locationX >= GameConfig.WINDOW_WIDTH) {
             // 横向超出边界后反向
             speedX = -speedX;
         }

@@ -120,6 +120,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int width, int height) {
         screenWidth = width;
         screenHeight = height;
+        GameConfig.updateScreenSize(width, height);
         backgroundOffset = 0f;
 
         if (!heroPositionInitialized) {

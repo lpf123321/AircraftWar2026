@@ -1,7 +1,7 @@
 package edu.hitsz.item;
 
 import edu.hitsz.basic.AbstractFlyingObject;
-import edu.hitsz.application.Main;
+import edu.hitsz.application.GameConfig;
 import edu.hitsz.aircraft.HeroAircraft;
 
 /**
@@ -17,7 +17,7 @@ public abstract class BaseItem extends AbstractFlyingObject {
     public void forward() {
         super.forward();
         // 判定 y 轴向下飞行出界
-        if (locationY >= Main.WINDOW_HEIGHT ) {
+        if (locationY >= GameConfig.WINDOW_HEIGHT ) {
             vanish();
         }
     }

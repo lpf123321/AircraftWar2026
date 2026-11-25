@@ -1,6 +1,6 @@
 package edu.hitsz.aircraft;
 
-import edu.hitsz.application.Main;
+import edu.hitsz.application.GameConfig;
 import edu.hitsz.basic.Observer;
 import edu.hitsz.strategy.ShootStrategy;
 import edu.hitsz.strategy.NoneShootStrategy;
@@ -18,7 +18,7 @@ public abstract class AbstractEnemyAircraft extends AbstractAircraft implements 
     public void forward() {
         super.forward();
         // 判定 y 轴向下飞行出界
-        if (locationY >= Main.WINDOW_HEIGHT) {
+        if (locationY >= GameConfig.WINDOW_HEIGHT) {
             vanish();
         }
     }
