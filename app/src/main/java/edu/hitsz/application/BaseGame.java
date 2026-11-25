@@ -3,9 +3,11 @@ package edu.hitsz.application;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -15,6 +17,24 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import edu.hitsz.aircraft.AbstractAircraft;
+import edu.hitsz.aircraft.AceFactory;
+import edu.hitsz.aircraft.EliteFactory;
+import edu.hitsz.aircraft.ElitePlusFactory;
+import edu.hitsz.aircraft.EnemyFactory;
+import edu.hitsz.aircraft.HeroAircraft;
+import edu.hitsz.aircraft.MobFactory;
+import edu.hitsz.basic.AbstractFlyingObject;
+import edu.hitsz.basic.Observer;
+import edu.hitsz.basic.Publisher;
+import edu.hitsz.bullet.BaseBullet;
+import edu.hitsz.item.BaseItem;
+import edu.hitsz.item.BombItem;
+
 /**
  * 游戏画面基类：SurfaceView + 子线程绘制循环。
  *
@@ -22,14 +42,14 @@ import androidx.annotation.NonNull;
  * <ul>
  *     <li>实现 {@link SurfaceHolder.Callback} 与 {@link Runnable}；</li>
  *     <li>surfaceCreated：加载图片、置绘制标志位为 true、启动绘制线程；</li>
- *     <li>surfaceChanged：获取真实屏幕宽高；</li>
+ *     <li>surfaceChanged：获取真实屏幕宽高并计算缩放比例；</li>
  *     <li>surfaceDestroyed：置绘制标志位为 false，等待绘制线程退出；</li>
- *     <li>run()：lockCanvas → 绘制 → unlockCanvasAndPost。</li>
+ *     <li>run()：lockCanvas → 更新/绘制 → unlockCanvasAndPost。</li>
  * </ul>
  *
- * <p>当前版本完成“背景 + 英雄机”画面与触屏拖动控制，同时预留
- * {@link #updateGame()} 与 {@link #drawGame(Canvas)} 两个钩子，
- * 供后续接入敌机、子弹、碰撞与计分逻辑。</p>
+ * <p>游戏内部统一使用 {@link GameConfig} 的 512×768 逻辑坐标，
+ * 绘制时通过 Canvas 缩放适配真实屏幕；触摸坐标反向换算到逻辑坐标。
+ * 敌机、子弹、道具都在这里生成、移动、碰撞、计分并绘制。</p>
  */
 public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Runnable {
 
@@ -38,14 +58,19 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** 目标帧间隔，约 60 FPS。 */
     private static final long FRAME_INTERVAL_MS = 16L;
 
-    /** 英雄机宽度占屏幕宽度的比例。 */
-    private static final float HERO_WIDTH_RATIO = 0.16f;
+    /** 逻辑刷新间隔，保持 Windows 版的 25 帧/秒。 */
+    private static final long LOGIC_INTERVAL_MS = 40L;
 
-    /** 英雄机初始中心位置占屏幕高度的比例。 */
-    private static final float HERO_CENTER_Y_RATIO = 0.87f;
+    private static final int ENEMY_MAX_NUMBER = 5;
+    private static final int ENEMY_SPAWN_CYCLE = 30;
+    private static final int HERO_SHOOT_CYCLE = 10;
+    private static final int ENEMY_SHOOT_CYCLE = 20;
+    private static final int MOB_HP = 30;
+    private static final int MOB_SPEED_Y = 10;
 
     private final SurfaceHolder surfaceHolder;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect srcRect = new Rect();
     private final RectF dstRect = new RectF();
 
@@ -58,16 +83,27 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     private volatile int screenWidth;
     private volatile int screenHeight;
 
-    private Bitmap backgroundBitmap;
-    private Bitmap heroBitmap;
+    /** 逻辑坐标到屏幕坐标的缩放比例。 */
+    private float scaleX = 1f;
+    private float scaleY = 1f;
 
-    /** 背景滚动偏移量。 */
+    private Bitmap backgroundBitmap;
+    private HeroAircraft heroAircraft;
+
+    private final List<AbstractAircraft> enemyAircrafts = new CopyOnWriteArrayList<>();
+    private final List<BaseBullet> heroBullets = new CopyOnWriteArrayList<>();
+    private final List<BaseBullet> enemyBullets = new CopyOnWriteArrayList<>();
+    private final List<BaseItem> items = new CopyOnWriteArrayList<>();
+
+    /** 背景滚动偏移量，单位屏幕像素。 */
     private float backgroundOffset;
 
-    /** 英雄机中心坐标，由触屏事件更新，绘制线程读取。 */
-    private volatile float heroX;
-    private volatile float heroY;
-    private boolean heroPositionInitialized;
+    private int score;
+    private int enemySpawnCounter;
+    private int heroShootCounter;
+    private int enemyShootCounter;
+    private long lastLogicTime;
+    private volatile boolean gameOver;
 
     public BaseGame(Context context) {
         super(context);
@@ -77,21 +113,19 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         setClickable(true);
         setKeepScreenOn(true);
 
+        textPaint.setColor(Color.RED);
+        textPaint.setTypeface(Typeface.DEFAULT_BOLD);
+        textPaint.setTextAlign(Paint.Align.LEFT);
+
         // 用 View.OnTouchListener 替换 Windows 版的 HeroController 鼠标监听
         setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View view, MotionEvent event) {
-                switch (event.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                    case MotionEvent.ACTION_MOVE:
-                        moveHeroTo(event.getX(), event.getY());
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                    case MotionEvent.ACTION_CANCEL:
-                        return true;
-                    default:
-                        return false;
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                    moveHeroTo(event.getX(), event.getY());
                 }
+                return true;
             }
         });
     }
@@ -102,6 +136,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     @Override
     public void surfaceCreated(@NonNull SurfaceHolder holder) {
         loadImages();
+        ensureHero();
 
         if (drawThread != null && drawThread.isAlive()) {
             running = true;
@@ -114,23 +149,18 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     /**
-     * Surface 尺寸变化：记录真实屏幕宽高，后续按比例绘制，避免写死像素。
+     * Surface 尺寸变化：记录真实屏幕宽高，计算逻辑坐标缩放比例。
      */
     @Override
     public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int width, int height) {
         screenWidth = width;
         screenHeight = height;
-        GameConfig.updateScreenSize(width, height);
-        backgroundOffset = 0f;
-
-        if (!heroPositionInitialized) {
-            heroX = width / 2f;
-            heroY = height * HERO_CENTER_Y_RATIO;
-            heroPositionInitialized = true;
-        } else {
-            // 屏幕尺寸变化后重新限制英雄机位置，避免跑出边界
-            moveHeroTo(heroX, heroY);
+        if (width > 0 && height > 0) {
+            scaleX = width / (float) GameConfig.WINDOW_WIDTH;
+            scaleY = height / (float) GameConfig.WINDOW_HEIGHT;
         }
+        backgroundOffset = 0f;
+        ensureHero();
     }
 
     /**
@@ -152,15 +182,15 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 Log.w(TAG, "绘制线程未在 1 秒内退出");
             }
         }
-
         // 图片由 ImageManager 统一缓存，Surface 销毁时只停止线程，不回收共享 Bitmap
     }
 
     /**
-     * 绘制循环：判断标志位 → 锁定画布 → 绘制 → 解锁并提交。
+     * 绘制循环：判断标志位 → 锁定画布 → 更新/绘制 → 解锁并提交。
      */
     @Override
     public void run() {
+        lastLogicTime = SystemClock.uptimeMillis();
         while (running) {
             long frameStart = SystemClock.uptimeMillis();
             Canvas canvas = null;
@@ -198,41 +228,226 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     /**
-     * 每帧更新。子类可覆盖以接入对象移动、碰撞、计分等逻辑。
+     * 每帧更新：背景每个绘制帧移动一次，游戏逻辑按 40ms 固定步长推进。
      */
-    protected void updateFrame() {
+    private void updateFrame() {
         if (screenHeight > 0) {
             backgroundOffset += 1f;
             if (backgroundOffset >= screenHeight) {
                 backgroundOffset -= screenHeight;
             }
         }
-        updateGame();
+
+        long now = SystemClock.uptimeMillis();
+        if (lastLogicTime == 0) {
+            lastLogicTime = now;
+        }
+        int ticks = 0;
+        while (now - lastLogicTime >= LOGIC_INTERVAL_MS && ticks < 3) {
+            lastLogicTime += LOGIC_INTERVAL_MS;
+            if (!gameOver) {
+                updateGame();
+            }
+            ticks++;
+        }
     }
 
     /**
-     * 游戏逻辑钩子，供子类接入飞机、子弹、道具的更新与碰撞检测。
+     * 一次逻辑更新：生成敌机、射击、移动、碰撞、清理。
      */
-    protected void updateGame() {
-    }
-
-    /**
-     * 绘制一帧：背景 → 游戏对象 → 英雄机。
-     */
-    protected void drawFrame(Canvas canvas) {
-        if (screenWidth <= 0 || screenHeight <= 0) {
+    private void updateGame() {
+        if (heroAircraft == null) {
             return;
         }
-        drawBackground(canvas);
-        drawGame(canvas);
-        drawHero(canvas);
+        spawnEnemyIfNeeded();
+        shootAction();
+        moveAction();
+        crashCheckAction();
+        postProcessAction();
+
+        if (heroAircraft.getHp() <= 0) {
+            gameOver = true;
+        }
+    }
+
+    private void spawnEnemyIfNeeded() {
+        enemySpawnCounter++;
+        if (enemySpawnCounter < ENEMY_SPAWN_CYCLE) {
+            return;
+        }
+        enemySpawnCounter = 0;
+        if (enemyAircrafts.size() >= ENEMY_MAX_NUMBER) {
+            return;
+        }
+
+        EnemyFactory factory;
+        double random = Math.random();
+        if (random < 0.10) {
+            factory = new AceFactory(MOB_HP * 5, Math.max(MOB_SPEED_Y - 3, 2));
+        } else if (random < 0.25) {
+            factory = new ElitePlusFactory(MOB_HP * 3, Math.max(MOB_SPEED_Y - 1, 2));
+        } else if (random < 0.45) {
+            factory = new EliteFactory(MOB_HP * 2, MOB_SPEED_Y);
+        } else {
+            factory = new MobFactory(MOB_HP, MOB_SPEED_Y);
+        }
+        enemyAircrafts.add(factory.createEnemy());
+    }
+
+    private void shootAction() {
+        heroShootCounter++;
+        if (heroShootCounter >= HERO_SHOOT_CYCLE) {
+            heroShootCounter = 0;
+            heroBullets.addAll(heroAircraft.shoot());
+        }
+
+        enemyShootCounter++;
+        if (enemyShootCounter >= ENEMY_SHOOT_CYCLE) {
+            enemyShootCounter = 0;
+            for (AbstractAircraft enemy : enemyAircrafts) {
+                enemyBullets.addAll(enemy.shoot());
+            }
+        }
+    }
+
+    private void moveAction() {
+        for (BaseBullet bullet : heroBullets) {
+            bullet.forward();
+        }
+        for (BaseBullet bullet : enemyBullets) {
+            bullet.forward();
+        }
+        for (AbstractAircraft enemy : enemyAircrafts) {
+            enemy.forward();
+        }
+        for (BaseItem item : items) {
+            item.forward();
+        }
     }
 
     /**
-     * 游戏对象绘制钩子，供子类绘制敌机、子弹、道具等。
-     * 英雄机由基类最后绘制，保证其显示在最上层。
+     * 碰撞检测：敌机子弹、英雄子弹、英雄机、道具。
      */
-    protected void drawGame(Canvas canvas) {
+    private void crashCheckAction() {
+        // 敌机子弹攻击英雄机
+        for (BaseBullet bullet : enemyBullets) {
+            if (bullet.notValid()) {
+                continue;
+            }
+            if (heroAircraft.crash(bullet)) {
+                heroAircraft.decreaseHp(bullet.getPower());
+                bullet.vanish();
+            }
+        }
+
+        // 英雄子弹攻击敌机
+        for (BaseBullet bullet : heroBullets) {
+            if (bullet.notValid()) {
+                continue;
+            }
+            for (AbstractAircraft enemy : enemyAircrafts) {
+                if (enemy.notValid()) {
+                    continue;
+                }
+                if (enemy.crash(bullet)) {
+                    enemy.decreaseHp(bullet.getPower());
+                    bullet.vanish();
+                    if (enemy.notValid()) {
+                        score += 10;
+                        items.addAll(enemy.dropItems());
+                    }
+                }
+            }
+        }
+
+        // 英雄机与敌机相撞，双方损毁
+        for (AbstractAircraft enemy : enemyAircrafts) {
+            if (enemy.notValid()) {
+                continue;
+            }
+            if (heroAircraft.crash(enemy) || enemy.crash(heroAircraft)) {
+                enemy.vanish();
+                heroAircraft.decreaseHp(Integer.MAX_VALUE);
+            }
+        }
+
+        // 英雄机获得道具
+        for (BaseItem item : items) {
+            if (item.notValid()) {
+                continue;
+            }
+            if (heroAircraft.crash(item)) {
+                activateItem(item);
+                item.vanish();
+            }
+        }
+    }
+
+    private void activateItem(BaseItem item) {
+        if (item instanceof Publisher) {
+            Publisher publisher = (Publisher) item;
+            for (AbstractAircraft enemy : enemyAircrafts) {
+                if (!enemy.notValid() && enemy instanceof Observer) {
+                    publisher.addObserver((Observer) enemy);
+                }
+            }
+            for (BaseBullet bullet : enemyBullets) {
+                if (!bullet.notValid() && bullet instanceof Observer) {
+                    publisher.addObserver((Observer) bullet);
+                }
+            }
+        }
+
+        List<AbstractAircraft> enemiesBefore = new ArrayList<>();
+        if (item instanceof BombItem) {
+            for (AbstractAircraft enemy : enemyAircrafts) {
+                if (!enemy.notValid()) {
+                    enemiesBefore.add(enemy);
+                }
+            }
+        }
+
+        item.active(heroAircraft);
+
+        if (item instanceof BombItem) {
+            for (AbstractAircraft enemy : enemiesBefore) {
+                if (enemy.notValid()) {
+                    score += 10;
+                }
+            }
+        }
+    }
+
+    private void postProcessAction() {
+        enemyBullets.removeIf(AbstractFlyingObject::notValid);
+        heroBullets.removeIf(AbstractFlyingObject::notValid);
+        enemyAircrafts.removeIf(AbstractFlyingObject::notValid);
+        items.removeIf(AbstractFlyingObject::notValid);
+    }
+
+    /**
+     * 绘制一帧：背景 → 敌机/子弹/道具 → 英雄机 → HUD。
+     */
+    private void drawFrame(Canvas canvas) {
+        if (screenWidth <= 0 || screenHeight <= 0 || scaleX <= 0 || scaleY <= 0) {
+            return;
+        }
+
+        drawBackground(canvas);
+
+        canvas.save();
+        canvas.scale(scaleX, scaleY);
+        drawObjects(canvas, enemyBullets);
+        drawObjects(canvas, heroBullets);
+        drawObjects(canvas, enemyAircrafts);
+        drawObjects(canvas, items);
+        drawHero(canvas);
+        canvas.restore();
+
+        drawHud(canvas);
+        if (gameOver) {
+            drawGameOver(canvas);
+        }
     }
 
     /**
@@ -254,67 +469,126 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     /**
-     * 按屏幕比例绘制英雄机，位置由触屏坐标决定。
+     * 在缩放后的逻辑坐标系中绘制一组游戏对象。
      */
+    private void drawObjects(Canvas canvas, List<? extends AbstractFlyingObject> objects) {
+        for (AbstractFlyingObject object : objects) {
+            Bitmap image = object.getImage();
+            if (image == null) {
+                continue;
+            }
+            float left = object.getLocationX() - image.getWidth() / 2f;
+            float top = object.getLocationY() - image.getHeight() / 2f;
+            dstRect.set(left, top, left + image.getWidth(), top + image.getHeight());
+            canvas.drawBitmap(image, null, dstRect, paint);
+        }
+    }
+
     private void drawHero(Canvas canvas) {
-        Bitmap hero = heroBitmap;
+        if (heroAircraft == null) {
+            return;
+        }
+        Bitmap hero = ImageManager.HERO_IMAGE;
         if (hero == null) {
             return;
         }
-
-        float heroWidth = getHeroWidth();
-        float heroHeight = getHeroHeight();
-        float left = heroX - heroWidth / 2f;
-        float top = heroY - heroHeight / 2f;
-
-        dstRect.set(left, top, left + heroWidth, top + heroHeight);
+        float left = heroAircraft.getLocationX() - hero.getWidth() / 2f;
+        float top = heroAircraft.getLocationY() - hero.getHeight() / 2f;
+        dstRect.set(left, top, left + hero.getWidth(), top + hero.getHeight());
         canvas.drawBitmap(hero, null, dstRect, paint);
     }
 
+    private void drawHud(Canvas canvas) {
+        float textSize = Math.max(36f, screenWidth * 0.045f);
+        textPaint.setTextSize(textSize);
+        textPaint.setColor(Color.RED);
+        textPaint.setTextAlign(Paint.Align.LEFT);
+
+        float x = screenWidth * 0.03f;
+        float y = screenHeight * 0.06f;
+        int hp = heroAircraft == null ? 0 : heroAircraft.getHp();
+        canvas.drawText("SCORE: " + score, x, y, textPaint);
+        canvas.drawText("LIFE: " + hp, x, y + textSize * 1.2f, textPaint);
+    }
+
+    private void drawGameOver(Canvas canvas) {
+        canvas.drawColor(Color.argb(160, 0, 0, 0));
+
+        textPaint.setColor(Color.WHITE);
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        float bigSize = Math.max(60f, screenWidth * 0.12f);
+        textPaint.setTextSize(bigSize);
+        canvas.drawText("GAME OVER", screenWidth / 2f, screenHeight * 0.45f, textPaint);
+
+        float smallSize = Math.max(36f, screenWidth * 0.055f);
+        textPaint.setTextSize(smallSize);
+        canvas.drawText("SCORE: " + score, screenWidth / 2f, screenHeight * 0.52f, textPaint);
+    }
+
     /**
-     * 把英雄机中心移动到触屏坐标，并限制在屏幕范围内。
-     */
-    private void moveHeroTo(float x, float y) {
-        if (screenWidth <= 0 || screenHeight <= 0) {
-            return;
-        }
-
-        float halfWidth = getHeroWidth() / 2f;
-        float halfHeight = getHeroHeight() / 2f;
-        heroX = Math.max(halfWidth, Math.min(x, screenWidth - halfWidth));
-        heroY = Math.max(halfHeight, Math.min(y, screenHeight - halfHeight));
-    }
-
-    private float getHeroWidth() {
-        return screenWidth * HERO_WIDTH_RATIO;
-    }
-
-    private float getHeroHeight() {
-        Bitmap hero = heroBitmap;
-        if (hero == null || hero.getWidth() == 0) {
-            return 0f;
-        }
-        return getHeroWidth() * hero.getHeight() / hero.getWidth();
-    }
-
-    /**
-     * 初始化 ImageManager，并取得背景、英雄机图片。
+     * 初始化 ImageManager，并取得背景图片。
      * 图片只在首次进入 Surface 时解码，之后复用 ImageManager 中的缓存。
      */
     private void loadImages() {
         ImageManager.init(getContext());
         backgroundBitmap = ImageManager.BACKGROUND_IMAGE;
-        heroBitmap = ImageManager.HERO_IMAGE;
-        if (backgroundBitmap == null || heroBitmap == null) {
-            Log.e(TAG, "背景或英雄机图片加载失败");
+        if (backgroundBitmap == null) {
+            Log.e(TAG, "背景图片加载失败");
         }
     }
 
-    protected int getScreenWidth() {
-        return screenWidth;
+    /**
+     * 创建或校正英雄机位置。英雄机使用单例，位置按逻辑坐标保存。
+     */
+    private void ensureHero() {
+        int heroHeight = getHeroHeight();
+        if (heroAircraft == null) {
+            heroAircraft = HeroAircraft.getInstance(
+                    GameConfig.WINDOW_WIDTH / 2,
+                    GameConfig.WINDOW_HEIGHT - heroHeight,
+                    0, 0, 100);
+        }
+        clampHero();
     }
 
-    protected int getScreenHeight() {
-        return screenHeight;
+    /**
+     * 把英雄机中心移动到触屏坐标，并限制在逻辑屏幕范围内。
+     */
+    private void moveHeroTo(float screenX, float screenY) {
+        if (heroAircraft == null || scaleX <= 0 || scaleY <= 0) {
+            return;
+        }
+
+        float logicalX = screenX / scaleX;
+        float logicalY = screenY / scaleY;
+        int halfWidth = getHeroWidth() / 2;
+        int halfHeight = getHeroHeight() / 2;
+
+        float x = Math.max(halfWidth, Math.min(logicalX, GameConfig.WINDOW_WIDTH - halfWidth));
+        float y = Math.max(halfHeight, Math.min(logicalY, GameConfig.WINDOW_HEIGHT - halfHeight));
+        heroAircraft.setLocation(x, y);
+    }
+
+    private void clampHero() {
+        if (heroAircraft == null) {
+            return;
+        }
+        int halfWidth = getHeroWidth() / 2;
+        int halfHeight = getHeroHeight() / 2;
+        int x = Math.max(halfWidth, Math.min(heroAircraft.getLocationX(),
+                GameConfig.WINDOW_WIDTH - halfWidth));
+        int y = Math.max(halfHeight, Math.min(heroAircraft.getLocationY(),
+                GameConfig.WINDOW_HEIGHT - halfHeight));
+        heroAircraft.setLocation(x, y);
+    }
+
+    private int getHeroWidth() {
+        Bitmap hero = ImageManager.HERO_IMAGE;
+        return hero != null ? hero.getWidth() : 100;
+    }
+
+    private int getHeroHeight() {
+        Bitmap hero = ImageManager.HERO_IMAGE;
+        return hero != null ? hero.getHeight() : 83;
     }
 }
