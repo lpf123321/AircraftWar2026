@@ -2,7 +2,6 @@ package edu.hitsz.application;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -15,8 +14,6 @@ import android.view.SurfaceView;
 import android.view.View;
 
 import androidx.annotation.NonNull;
-
-import edu.hitsz.R;
 
 /**
  * 游戏画面基类：SurfaceView + 子线程绘制循环。
@@ -155,10 +152,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             }
         }
 
-        // 线程确认结束后再回收图片，避免绘制线程访问已回收的 Bitmap
-        if (thread == null || !thread.isAlive()) {
-            recycleBitmaps();
-        }
+        // 图片由 ImageManager 统一缓存，Surface 销毁时只停止线程，不回收共享 Bitmap
     }
 
     /**
@@ -303,37 +297,15 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     /**
-     * 在 surfaceCreated 中一次性加载并缓存图片，循环中不再重复 decode。
+     * 初始化 ImageManager，并取得背景、英雄机图片。
+     * 图片只在首次进入 Surface 时解码，之后复用 ImageManager 中的缓存。
      */
     private void loadImages() {
-        if (backgroundBitmap == null) {
-            backgroundBitmap = decodeResource(R.drawable.bg);
-        }
-        if (heroBitmap == null) {
-            heroBitmap = decodeResource(R.drawable.hero);
-        }
+        ImageManager.init(getContext());
+        backgroundBitmap = ImageManager.BACKGROUND_IMAGE;
+        heroBitmap = ImageManager.HERO_IMAGE;
         if (backgroundBitmap == null || heroBitmap == null) {
             Log.e(TAG, "背景或英雄机图片加载失败");
-        }
-    }
-
-    /**
-     * 游戏图片按原始像素加载，不随设备密度缩放；绘制时再按屏幕比例缩放。
-     */
-    private Bitmap decodeResource(int resId) {
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inScaled = false;
-        return BitmapFactory.decodeResource(getResources(), resId, options);
-    }
-
-    private void recycleBitmaps() {
-        if (backgroundBitmap != null) {
-            backgroundBitmap.recycle();
-            backgroundBitmap = null;
-        }
-        if (heroBitmap != null) {
-            heroBitmap.recycle();
-            heroBitmap = null;
         }
     }
 

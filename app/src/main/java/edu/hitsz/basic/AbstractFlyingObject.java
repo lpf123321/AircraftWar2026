@@ -1,10 +1,10 @@
 package edu.hitsz.basic;
 
+import android.graphics.Bitmap;
+
 import edu.hitsz.aircraft.AbstractAircraft;
 import edu.hitsz.application.ImageManager;
 import edu.hitsz.application.Main;
-
-import java.awt.image.BufferedImage;
 
 /**
  * 可飞行对象的基类
@@ -21,7 +21,7 @@ public abstract class AbstractFlyingObject {
     protected int speedY;
 
     //图片, null 表示未设置
-    protected BufferedImage image = null;
+    protected Bitmap image = null;
 
     //x 轴长度，根据图片尺寸获得, -1 表示未设置
     protected int width = -1;
@@ -104,7 +104,7 @@ public abstract class AbstractFlyingObject {
         return speedY;
     }
 
-    public BufferedImage getImage() {
+    public Bitmap getImage() {
         if (image == null){
             image = ImageManager.get(this);
         }
