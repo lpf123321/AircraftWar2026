@@ -19,6 +19,12 @@ public class GameActivity extends AppCompatActivity {
     /** Intent 中传递难度参数的 key。 */
     public static final String EXTRA_DIFFICULTY = "extra_difficulty";
 
+    /** Intent 中传递音乐开关状态的 key。 */
+    public static final String EXTRA_MUSIC_ENABLED = "extra_music_enabled";
+
+    /** 音乐开关状态，供后续音频模块读取。 */
+    private boolean musicEnabled = true;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -31,6 +37,8 @@ public class GameActivity extends AppCompatActivity {
             controller.setAppearanceLightNavigationBars(false);
         }
 
+        musicEnabled = getIntent().getBooleanExtra(EXTRA_MUSIC_ENABLED, true);
+
         String difficulty = getIntent().getStringExtra(EXTRA_DIFFICULTY);
         BaseGame game;
         if (BaseGame.DIFFICULTY_HARD.equals(difficulty)) {
@@ -41,5 +49,9 @@ public class GameActivity extends AppCompatActivity {
             game = new EasyGame(this);
         }
         setContentView(game);
+    }
+
+    public boolean isMusicEnabled() {
+        return musicEnabled;
     }
 }

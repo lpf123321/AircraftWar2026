@@ -127,7 +127,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
     protected BaseGame(Context context, String difficulty) {
         super(context);
-        this.difficulty = normalizeDifficulty(difficulty);
+        this.difficulty = difficulty;
         configureDifficulty();
 
         surfaceHolder = getHolder();
@@ -151,16 +151,6 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 return true;
             }
         });
-    }
-
-    private static String normalizeDifficulty(String difficulty) {
-        if (DIFFICULTY_HARD.equalsIgnoreCase(difficulty)) {
-            return DIFFICULTY_HARD;
-        }
-        if (DIFFICULTY_NORMAL.equalsIgnoreCase(difficulty)) {
-            return DIFFICULTY_NORMAL;
-        }
-        return DIFFICULTY_EASY;
     }
 
     /**

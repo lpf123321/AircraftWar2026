@@ -1,15 +1,22 @@
 package edu.hitsz;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import edu.hitsz.application.BaseGame;
 
 public class MainActivity extends AppCompatActivity {
+
+    private static final String PREFS_NAME = "game_settings";
+    private static final String KEY_MUSIC_ENABLED = "music_enabled";
+
+    private SwitchCompat switchMusic;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -25,6 +32,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_main);
+        setupMusicSwitch();
 
         findViewById(R.id.btnEasy).setOnClickListener(
                 v -> startGame(BaseGame.DIFFICULTY_EASY));
@@ -34,12 +42,22 @@ public class MainActivity extends AppCompatActivity {
                 v -> startGame(BaseGame.DIFFICULTY_HARD));
     }
 
+    private void setupMusicSwitch() {
+        switchMusic = findViewById(R.id.switchMusic);
+        SharedPreferences preferences =
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        switchMusic.setChecked(preferences.getBoolean(KEY_MUSIC_ENABLED, true));
+        switchMusic.setOnCheckedChangeListener((buttonView, isChecked) ->
+                preferences.edit().putBoolean(KEY_MUSIC_ENABLED, isChecked).apply());
+    }
+
     /**
-     * 把选中的难度通过 Intent 传给 GameActivity，由 GameActivity 创建对应游戏场景。
+     * 把选中的难度和音乐开关状态通过 Intent 传给 GameActivity。
      */
     private void startGame(String difficulty) {
         Intent intent = new Intent(this, GameActivity.class);
         intent.putExtra(GameActivity.EXTRA_DIFFICULTY, difficulty);
+        intent.putExtra(GameActivity.EXTRA_MUSIC_ENABLED, switchMusic.isChecked());
         startActivity(intent);
     }
 }
