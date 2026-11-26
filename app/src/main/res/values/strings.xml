@@ -1,3 +1,17 @@
 <resources>
     <string name="app_name">AircraftWar</string>
+
+    <string name="menu_core_badge">核心玩法</string>
+    <string name="menu_single_title">单人模式</string>
+    <string name="menu_single_subtitle">选择难度，驾驶战机突破敌阵</string>
+    <string name="menu_easy">简单</string>
+    <string name="menu_normal">中等</string>
+    <string name="menu_hard">困难</string>
+
+    <string name="menu_friend_badge">好友组队</string>
+    <string name="menu_pvp_title">双人对战 / PvP</string>
+    <string name="menu_pvp_subtitle">邀请在线好友，进入竞技战场</string>
+
+    <string name="menu_icon_enemy">敌机图标</string>
+    <string name="menu_icon_plane">战机图标</string>
 </resources>
