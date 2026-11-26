@@ -2,5 +2,5 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="menu_scrim">#B8071018</color>
+    <color name="menu_scrim">#70071018</color>
 </resources>
