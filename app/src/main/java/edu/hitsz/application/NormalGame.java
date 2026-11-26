@@ -3,14 +3,14 @@ package edu.hitsz.application;
 import android.content.Context;
 
 /**
- * 普通模式。
+ * 普通模式游戏画面。
  *
- * <p>当前仅作为 BaseGame 的难度占位类；难度选择页面和难度递增逻辑
- * 属于后续实验内容，届时在此接入。</p>
+ * <p>使用普通模式背景，敌机生成速度快于简单模式，
+ * 并随游戏时间逐步提升难度。</p>
  */
 public class NormalGame extends BaseGame {
 
     public NormalGame(Context context) {
-        super(context);
+        super(context, DIFFICULTY_NORMAL);
     }
 }

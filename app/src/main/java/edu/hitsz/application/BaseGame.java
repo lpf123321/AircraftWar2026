@@ -34,6 +34,7 @@ import edu.hitsz.basic.Publisher;
 import edu.hitsz.bullet.BaseBullet;
 import edu.hitsz.item.BaseItem;
 import edu.hitsz.item.BombItem;
+import edu.hitsz.strategy.StraightShootStrategy;
 
 /**
  * 游戏画面基类：SurfaceView + 子线程绘制循环。
@@ -61,12 +62,11 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** 逻辑刷新间隔，保持 Windows 版的 25 帧/秒。 */
     private static final long LOGIC_INTERVAL_MS = 40L;
 
+    public static final String DIFFICULTY_EASY = "EASY";
+    public static final String DIFFICULTY_NORMAL = "NORMAL";
+    public static final String DIFFICULTY_HARD = "HARD";
+
     private static final int ENEMY_MAX_NUMBER = 5;
-    private static final int ENEMY_SPAWN_CYCLE = 30;
-    private static final int HERO_SHOOT_CYCLE = 10;
-    private static final int ENEMY_SHOOT_CYCLE = 20;
-    private static final int MOB_HP = 30;
-    private static final int MOB_SPEED_Y = 10;
 
     private final SurfaceHolder surfaceHolder;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -105,8 +105,31 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     private long lastLogicTime;
     private volatile boolean gameOver;
 
+    /** 当前难度。 */
+    private final String difficulty;
+
+    /** 难度参数，随难度和游戏时间变化。 */
+    private double enemySpawnCycle;
+    private double heroShootCycle;
+    private double enemyShootCycle;
+    private int mobHp;
+    private int mobSpeedY;
+
+    /** 当前游戏已进行的逻辑时间（毫秒）。 */
+    private int time;
+
+    /** 是否为当前 BaseGame 实例首次创建英雄机，用于新开一局时重置状态。 */
+    private boolean heroResetDone;
+
     public BaseGame(Context context) {
+        this(context, DIFFICULTY_EASY);
+    }
+
+    protected BaseGame(Context context, String difficulty) {
         super(context);
+        this.difficulty = normalizeDifficulty(difficulty);
+        configureDifficulty();
+
         surfaceHolder = getHolder();
         surfaceHolder.addCallback(this);
         setFocusable(true);
@@ -128,6 +151,45 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 return true;
             }
         });
+    }
+
+    private static String normalizeDifficulty(String difficulty) {
+        if (DIFFICULTY_HARD.equalsIgnoreCase(difficulty)) {
+            return DIFFICULTY_HARD;
+        }
+        if (DIFFICULTY_NORMAL.equalsIgnoreCase(difficulty)) {
+            return DIFFICULTY_NORMAL;
+        }
+        return DIFFICULTY_EASY;
+    }
+
+    /**
+     * 根据难度初始化敌机生成周期、射击周期和敌机属性。
+     */
+    private void configureDifficulty() {
+        if (DIFFICULTY_NORMAL.equals(difficulty)) {
+            enemySpawnCycle = 20;
+            heroShootCycle = 10;
+            enemyShootCycle = 18;
+            mobHp = 30;
+            mobSpeedY = 10;
+        } else if (DIFFICULTY_HARD.equals(difficulty)) {
+            enemySpawnCycle = 15;
+            heroShootCycle = 8;
+            enemyShootCycle = 15;
+            mobHp = 40;
+            mobSpeedY = 12;
+        } else {
+            enemySpawnCycle = 30;
+            heroShootCycle = 10;
+            enemyShootCycle = 20;
+            mobHp = 30;
+            mobSpeedY = 10;
+        }
+    }
+
+    public String getDifficulty() {
+        return difficulty;
     }
 
     /**
@@ -259,6 +321,8 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         if (heroAircraft == null) {
             return;
         }
+        time += (int) LOGIC_INTERVAL_MS;
+        updateDifficultyAction();
         spawnEnemyIfNeeded();
         shootAction();
         moveAction();
@@ -270,9 +334,38 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         }
     }
 
+    /**
+     * 普通/困难模式随时间提高难度；简单模式保持不变。
+     */
+    private void updateDifficultyAction() {
+        if (DIFFICULTY_NORMAL.equals(difficulty)) {
+            if (time % 10000 == 0) {
+                if (enemySpawnCycle > 10) {
+                    enemySpawnCycle -= 0.5;
+                }
+                mobHp += 2;
+                mobSpeedY += 1;
+            }
+        } else if (DIFFICULTY_HARD.equals(difficulty)) {
+            if (time % 8000 == 0) {
+                if (enemySpawnCycle > 8) {
+                    enemySpawnCycle -= 0.5;
+                }
+                if (heroShootCycle > 5) {
+                    heroShootCycle -= 0.5;
+                }
+                if (enemyShootCycle > 10) {
+                    enemyShootCycle -= 0.5;
+                }
+                mobHp += 5;
+                mobSpeedY += 1;
+            }
+        }
+    }
+
     private void spawnEnemyIfNeeded() {
         enemySpawnCounter++;
-        if (enemySpawnCounter < ENEMY_SPAWN_CYCLE) {
+        if (enemySpawnCounter < enemySpawnCycle) {
             return;
         }
         enemySpawnCounter = 0;
@@ -283,26 +376,26 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         EnemyFactory factory;
         double random = Math.random();
         if (random < 0.10) {
-            factory = new AceFactory(MOB_HP * 5, Math.max(MOB_SPEED_Y - 3, 2));
+            factory = new AceFactory(mobHp * 5, Math.max(mobSpeedY - 3, 2));
         } else if (random < 0.25) {
-            factory = new ElitePlusFactory(MOB_HP * 3, Math.max(MOB_SPEED_Y - 1, 2));
+            factory = new ElitePlusFactory(mobHp * 3, Math.max(mobSpeedY - 1, 2));
         } else if (random < 0.45) {
-            factory = new EliteFactory(MOB_HP * 2, MOB_SPEED_Y);
+            factory = new EliteFactory(mobHp * 2, mobSpeedY);
         } else {
-            factory = new MobFactory(MOB_HP, MOB_SPEED_Y);
+            factory = new MobFactory(mobHp, mobSpeedY);
         }
         enemyAircrafts.add(factory.createEnemy());
     }
 
     private void shootAction() {
         heroShootCounter++;
-        if (heroShootCounter >= HERO_SHOOT_CYCLE) {
+        if (heroShootCounter >= heroShootCycle) {
             heroShootCounter = 0;
             heroBullets.addAll(heroAircraft.shoot());
         }
 
         enemyShootCounter++;
-        if (enemyShootCounter >= ENEMY_SHOOT_CYCLE) {
+        if (enemyShootCounter >= enemyShootCycle) {
             enemyShootCounter = 0;
             for (AbstractAircraft enemy : enemyAircrafts) {
                 enemyBullets.addAll(enemy.shoot());
@@ -531,7 +624,13 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
      */
     private void loadImages() {
         ImageManager.init(getContext());
-        backgroundBitmap = ImageManager.BACKGROUND_IMAGE;
+        if (DIFFICULTY_NORMAL.equals(difficulty)) {
+            backgroundBitmap = ImageManager.BACKGROUND_IMAGE_NORMAL;
+        } else if (DIFFICULTY_HARD.equals(difficulty)) {
+            backgroundBitmap = ImageManager.BACKGROUND_IMAGE_HARD;
+        } else {
+            backgroundBitmap = ImageManager.BACKGROUND_IMAGE;
+        }
         if (backgroundBitmap == null) {
             Log.e(TAG, "背景图片加载失败");
         }
@@ -539,6 +638,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
     /**
      * 创建或校正英雄机位置。英雄机使用单例，位置按逻辑坐标保存。
+     * 新开一局时恢复满血和默认射击状态。
      */
     private void ensureHero() {
         int heroHeight = getHeroHeight();
@@ -548,6 +648,17 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                     GameConfig.WINDOW_HEIGHT - heroHeight,
                     0, 0, 100);
         }
+
+        if (!heroResetDone) {
+            heroAircraft.increaseHp(Integer.MAX_VALUE);
+            heroAircraft.setShootNum(1);
+            heroAircraft.setShootStrategy(new StraightShootStrategy());
+            heroAircraft.setLocation(
+                    GameConfig.WINDOW_WIDTH / 2,
+                    GameConfig.WINDOW_HEIGHT - heroHeight);
+            heroResetDone = true;
+        }
+
         clampHero();
     }
 

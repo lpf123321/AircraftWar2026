@@ -1,11 +1,13 @@
 package edu.hitsz;
 
+import android.content.Intent;
 import android.os.Bundle;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+
+import edu.hitsz.application.BaseGame;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -25,16 +27,19 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         findViewById(R.id.btnEasy).setOnClickListener(
-                v -> showDifficultySelected(getString(R.string.menu_easy)));
+                v -> startGame(BaseGame.DIFFICULTY_EASY));
         findViewById(R.id.btnNormal).setOnClickListener(
-                v -> showDifficultySelected(getString(R.string.menu_normal)));
+                v -> startGame(BaseGame.DIFFICULTY_NORMAL));
         findViewById(R.id.btnHard).setOnClickListener(
-                v -> showDifficultySelected(getString(R.string.menu_hard)));
+                v -> startGame(BaseGame.DIFFICULTY_HARD));
     }
 
-    private void showDifficultySelected(String difficulty) {
-        // 页面跳转和难度参数传递将在下一步接入 GameActivity
-        Toast.makeText(this, "已选择「" + difficulty + "」难度，游戏场景跳转待实现",
-                Toast.LENGTH_SHORT).show();
+    /**
+     * 把选中的难度通过 Intent 传给 GameActivity，由 GameActivity 创建对应游戏场景。
+     */
+    private void startGame(String difficulty) {
+        Intent intent = new Intent(this, GameActivity.class);
+        intent.putExtra(GameActivity.EXTRA_DIFFICULTY, difficulty);
+        startActivity(intent);
     }
 }

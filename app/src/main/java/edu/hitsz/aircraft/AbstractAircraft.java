@@ -47,10 +47,8 @@ public abstract class AbstractAircraft extends AbstractFlyingObject {
     }
 
     public void increaseHp(int increase) {
-        hp += increase;
-        if (hp > maxHp) {
-            hp = maxHp;
-        }
+        long newHp = (long) hp + increase;
+        hp = (int) Math.max(0, Math.min((long) maxHp, newHp));
     }
 
     public void setShootStrategy(edu.hitsz.strategy.ShootStrategy shootStrategy) {
