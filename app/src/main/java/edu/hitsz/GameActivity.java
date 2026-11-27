@@ -10,6 +10,8 @@ import edu.hitsz.application.BaseGame;
 import edu.hitsz.application.EasyGame;
 import edu.hitsz.application.HardGame;
 import edu.hitsz.application.NormalGame;
+import edu.hitsz.music.MyMediaPlayer;
+import edu.hitsz.music.MySoundPool;
 
 /**
  * 游戏页面：根据难度选择页传入的 Intent 参数创建对应的游戏场景。
@@ -21,9 +23,6 @@ public class GameActivity extends AppCompatActivity {
 
     /** Intent 中传递音乐开关状态的 key。 */
     public static final String EXTRA_MUSIC_ENABLED = "extra_music_enabled";
-
-    /** 音乐开关状态，供后续音频模块读取。 */
-    private boolean musicEnabled = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,7 +36,9 @@ public class GameActivity extends AppCompatActivity {
             controller.setAppearanceLightNavigationBars(false);
         }
 
-        musicEnabled = getIntent().getBooleanExtra(EXTRA_MUSIC_ENABLED, true);
+        boolean musicEnabled = getIntent().getBooleanExtra(EXTRA_MUSIC_ENABLED, true);
+        MyMediaPlayer.setEnabled(musicEnabled);
+        MySoundPool.setEnabled(musicEnabled);
 
         String difficulty = getIntent().getStringExtra(EXTRA_DIFFICULTY);
         BaseGame game;
@@ -51,7 +52,10 @@ public class GameActivity extends AppCompatActivity {
         setContentView(game);
     }
 
-    public boolean isMusicEnabled() {
-        return musicEnabled;
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        MyMediaPlayer.release();
+        MySoundPool.release();
     }
 }

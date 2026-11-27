@@ -23,6 +23,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import edu.hitsz.aircraft.AbstractAircraft;
 import edu.hitsz.aircraft.AceFactory;
+import edu.hitsz.aircraft.BossEnemy;
+import edu.hitsz.aircraft.BossFactory;
 import edu.hitsz.aircraft.EliteFactory;
 import edu.hitsz.aircraft.ElitePlusFactory;
 import edu.hitsz.aircraft.EnemyFactory;
@@ -34,6 +36,8 @@ import edu.hitsz.basic.Publisher;
 import edu.hitsz.bullet.BaseBullet;
 import edu.hitsz.item.BaseItem;
 import edu.hitsz.item.BombItem;
+import edu.hitsz.music.MyMediaPlayer;
+import edu.hitsz.music.MySoundPool;
 import edu.hitsz.strategy.StraightShootStrategy;
 
 /**
@@ -118,6 +122,11 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** 当前游戏已进行的逻辑时间（毫秒）。 */
     private int time;
 
+    /** Boss 状态与阈值。 */
+    private boolean hasBoss;
+    private int bossThreshold;
+    private final int bossHp = 500;
+
     /** 是否为当前 BaseGame 实例首次创建英雄机，用于新开一局时重置状态。 */
     private boolean heroResetDone;
 
@@ -163,18 +172,21 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             enemyShootCycle = 18;
             mobHp = 30;
             mobSpeedY = 10;
+            bossThreshold = 500;
         } else if (DIFFICULTY_HARD.equals(difficulty)) {
             enemySpawnCycle = 15;
             heroShootCycle = 8;
             enemyShootCycle = 15;
             mobHp = 40;
             mobSpeedY = 12;
+            bossThreshold = 300;
         } else {
             enemySpawnCycle = 30;
             heroShootCycle = 10;
             enemyShootCycle = 20;
             mobHp = 30;
             mobSpeedY = 10;
+            bossThreshold = Integer.MAX_VALUE;
         }
     }
 
@@ -189,6 +201,16 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     public void surfaceCreated(@NonNull SurfaceHolder holder) {
         loadImages();
         ensureHero();
+
+        MyMediaPlayer.init(getContext());
+        MySoundPool.init(getContext());
+        if (!gameOver) {
+            if (hasBoss) {
+                MyMediaPlayer.playBossBgm();
+            } else {
+                MyMediaPlayer.playBgm();
+            }
+        }
 
         if (drawThread != null && drawThread.isAlive()) {
             running = true;
@@ -235,6 +257,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             }
         }
         // 图片由 ImageManager 统一缓存，Surface 销毁时只停止线程，不回收共享 Bitmap
+
+        // 离开游戏画面时暂停音乐，Surface 重建后可恢复
+        MyMediaPlayer.pauseAll();
     }
 
     /**
@@ -313,14 +338,24 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         }
         time += (int) LOGIC_INTERVAL_MS;
         updateDifficultyAction();
+
+        if (!hasBoss && score >= bossThreshold) {
+            hasBoss = true;
+            bossThreshold += 500;
+            enemyAircrafts.add(new BossFactory(bossHp).createEnemy());
+            MyMediaPlayer.playBossBgm();
+        }
+
         spawnEnemyIfNeeded();
         shootAction();
         moveAction();
         crashCheckAction();
         postProcessAction();
 
-        if (heroAircraft.getHp() <= 0) {
+        if (heroAircraft.getHp() <= 0 && !gameOver) {
             gameOver = true;
+            MyMediaPlayer.stopAll();
+            MySoundPool.playGameOver();
         }
     }
 
@@ -420,6 +455,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             if (heroAircraft.crash(bullet)) {
                 heroAircraft.decreaseHp(bullet.getPower());
                 bullet.vanish();
+                MySoundPool.playBulletHit();
             }
         }
 
@@ -435,6 +471,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 if (enemy.crash(bullet)) {
                     enemy.decreaseHp(bullet.getPower());
                     bullet.vanish();
+                    MySoundPool.playBulletHit();
                     if (enemy.notValid()) {
                         score += 10;
                         items.addAll(enemy.dropItems());
@@ -460,6 +497,11 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 continue;
             }
             if (heroAircraft.crash(item)) {
+                if (item instanceof BombItem) {
+                    MySoundPool.playBombExplosion();
+                } else {
+                    MySoundPool.playGetSupply();
+                }
                 activateItem(item);
                 item.vanish();
             }
@@ -502,6 +544,13 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     private void postProcessAction() {
+        for (AbstractAircraft enemy : enemyAircrafts) {
+            if (enemy instanceof BossEnemy && enemy.notValid()) {
+                hasBoss = false;
+                MyMediaPlayer.stopBossBgm();
+            }
+        }
+
         enemyBullets.removeIf(AbstractFlyingObject::notValid);
         heroBullets.removeIf(AbstractFlyingObject::notValid);
         enemyAircrafts.removeIf(AbstractFlyingObject::notValid);
