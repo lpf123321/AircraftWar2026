@@ -1,6 +1,10 @@
 package edu.hitsz;
 
+import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
@@ -15,6 +19,9 @@ import edu.hitsz.music.MySoundPool;
 
 /**
  * 游戏页面：根据难度选择页传入的 Intent 参数创建对应的游戏场景。
+ *
+ * <p>BaseGame 运行在子线程；游戏结束时通过主线程 Handler 通知本 Activity，
+ * 由本 Activity 跳转到排行榜页面。</p>
  */
 public class GameActivity extends AppCompatActivity {
 
@@ -23,6 +30,24 @@ public class GameActivity extends AppCompatActivity {
 
     /** Intent 中传递音乐开关状态的 key。 */
     public static final String EXTRA_MUSIC_ENABLED = "extra_music_enabled";
+
+    /**
+     * 主线程 Handler：系统会为 UI 线程自动初始化 Looper。
+     * BaseGame 子线程通过 sendEmptyMessage() 发送游戏结束消息。
+     */
+    private final Handler mHandler = new Handler(Looper.getMainLooper()) {
+        @Override
+        public void handleMessage(Message msg) {
+            if (msg.what == BaseGame.MSG_GAME_OVER) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                startActivity(new Intent(GameActivity.this, ScoreBoardActivity.class));
+                // 等 game_over 音效播放完再结束游戏页，避免立即释放 SoundPool 截断音效
+                mHandler.postDelayed(GameActivity.this::finish, 1000);
+            }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,11 +74,13 @@ public class GameActivity extends AppCompatActivity {
         } else {
             game = new EasyGame(this);
         }
+        game.setGameOverHandler(mHandler);
         setContentView(game);
     }
 
     @Override
     protected void onDestroy() {
+        mHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
         MyMediaPlayer.release();
         MySoundPool.release();

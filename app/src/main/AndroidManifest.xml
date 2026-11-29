@@ -25,6 +25,10 @@
         <activity
             android:name=".GameActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".ScoreBoardActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

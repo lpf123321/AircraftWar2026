@@ -17,4 +17,8 @@
 
     <string name="menu_music_title">背景音乐</string>
     <string name="menu_music_subtitle">游戏背景音乐与音效</string>
+
+    <string name="scoreboard_title">排行榜</string>
+    <string name="scoreboard_empty">暂无记录</string>
+    <string name="scoreboard_empty_hint">完成一局游戏后，成绩会显示在这里</string>
 </resources>

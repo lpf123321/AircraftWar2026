@@ -8,6 +8,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.os.Handler;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -70,6 +71,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     public static final String DIFFICULTY_NORMAL = "NORMAL";
     public static final String DIFFICULTY_HARD = "HARD";
 
+    /** 游戏结束消息，由子线程发送给主线程 Handler。 */
+    public static final int MSG_GAME_OVER = 1;
+
     private static final int ENEMY_MAX_NUMBER = 5;
 
     private final SurfaceHolder surfaceHolder;
@@ -126,6 +130,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     private boolean hasBoss;
     private int bossThreshold;
     private final int bossHp = 500;
+
+    /** 主线程 Handler，用于接收游戏结束消息。 */
+    private volatile Handler gameOverHandler;
 
     /** 是否为当前 BaseGame 实例首次创建英雄机，用于新开一局时重置状态。 */
     private boolean heroResetDone;
@@ -192,6 +199,13 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
     public String getDifficulty() {
         return difficulty;
+    }
+
+    /**
+     * 设置主线程 Handler，游戏结束时由子线程发送 {@link #MSG_GAME_OVER}。
+     */
+    public void setGameOverHandler(Handler handler) {
+        this.gameOverHandler = handler;
     }
 
     /**
@@ -356,6 +370,12 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             gameOver = true;
             MyMediaPlayer.stopAll();
             MySoundPool.playGameOver();
+
+            // 子线程不能直接更新 UI：通过主线程 Handler 通知 GameActivity
+            Handler handler = gameOverHandler;
+            if (handler != null) {
+                handler.sendEmptyMessage(MSG_GAME_OVER);
+            }
         }
     }
 
