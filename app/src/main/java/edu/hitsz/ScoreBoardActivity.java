@@ -1,11 +1,13 @@
 package edu.hitsz;
 
 import android.os.Bundle;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
-import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -56,7 +58,7 @@ public class ScoreBoardActivity extends AppCompatActivity {
 
         recordDao = new RecordDaoImpl(getApplicationContext(), difficulty);
         if (savedInstanceState == null && score >= 0) {
-            saveGameResult(difficulty, score);
+            saveGameResult(score);
         }
 
         ListView lvRank = findViewById(R.id.lvRank);
@@ -71,15 +73,63 @@ public class ScoreBoardActivity extends AppCompatActivity {
                 difficultyLabel(difficulty)));
 
         findViewById(R.id.btnAddRecord).setOnClickListener(
-                v -> Toast.makeText(this, R.string.scoreboard_add_pending,
-                        Toast.LENGTH_SHORT).show());
+                v -> showAddRecordDialog());
     }
 
-    private void saveGameResult(String difficulty, int score) {
+    /**
+     * 仿照 Windows 版填写玩家名并新增一条记录。
+     * 分数由用户输入，时间自动生成。
+     */
+    private void showAddRecordDialog() {
+        View content = LayoutInflater.from(this)
+                .inflate(R.layout.dialog_add_record, null);
+        EditText etName = content.findViewById(R.id.etName);
+        EditText etScore = content.findViewById(R.id.etScore);
+        etName.setText(R.string.default_player_name);
+        etName.setSelection(etName.getText().length());
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.scoreboard_add_title)
+                .setView(content)
+                .setNegativeButton(R.string.scoreboard_cancel, null)
+                .setPositiveButton(R.string.scoreboard_add_confirm, null)
+                .create();
+
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String name = etName.getText().toString().trim();
+                    if (name.isEmpty()) {
+                        name = getString(R.string.default_player_name);
+                    }
+
+                    int score;
+                    try {
+                        score = Integer.parseInt(etScore.getText().toString().trim());
+                    } catch (NumberFormatException e) {
+                        etScore.setError(getString(R.string.scoreboard_add_invalid_score));
+                        return;
+                    }
+                    if (score < 0) {
+                        etScore.setError(getString(R.string.scoreboard_add_invalid_score));
+                        return;
+                    }
+
+                    recordDao.doAdd(new Record(name, score, currentTime()));
+                    adapter.setData(recordDao.getAllRecords());
+                    dialog.dismiss();
+                }));
+
+        dialog.show();
+    }
+
+    private void saveGameResult(int score) {
         String name = getString(R.string.default_player_name);
-        String time = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+        recordDao.doAdd(new Record(name, score, currentTime()));
+    }
+
+    private String currentTime() {
+        return new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
                 .format(new Date());
-        recordDao.doAdd(new Record(name, score, time));
     }
 
     private String difficultyLabel(String difficulty) {

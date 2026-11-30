@@ -27,7 +27,12 @@
     <string name="scoreboard_col_name">姓名</string>
     <string name="scoreboard_col_score">分数</string>
     <string name="scoreboard_add_record">＋ 添加记录</string>
+    <string name="scoreboard_add_title">添加记录</string>
+    <string name="scoreboard_add_name_hint">玩家名</string>
+    <string name="scoreboard_add_score_hint">分数</string>
+    <string name="scoreboard_add_confirm">添加</string>
+    <string name="scoreboard_cancel">取消</string>
+    <string name="scoreboard_add_invalid_score">请输入非负整数分数</string>
     <string name="scoreboard_delete">删除记录</string>
-    <string name="scoreboard_add_pending">添加记录功能将在后续实现</string>
     <string name="default_player_name">玩家</string>
 </resources>
