@@ -9,13 +9,20 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import java.util.ArrayList;
+
+import edu.hitsz.record.Record;
+import edu.hitsz.scoreboard.RankAdapter;
+
 /**
  * 排行榜页面。
  *
- * <p>当前完成页面骨架：表头、ListView、单行布局和“添加记录”按钮。
- * 数据源、Adapter、删除逻辑与持久化将在后续步骤接入。</p>
+ * <p>当前完成页面骨架、ListView、单行布局和 RankAdapter。
+ * 数据源、删除持久化与 SQLite 将在后续步骤接入。</p>
  */
 public class ScoreBoardActivity extends AppCompatActivity {
+
+    private RankAdapter adapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,8 +42,16 @@ public class ScoreBoardActivity extends AppCompatActivity {
         View emptyView = findViewById(R.id.emptyView);
         lvRank.setEmptyView(emptyView);
 
+        adapter = new RankAdapter(this, new ArrayList<>(), this::onDeleteRecord);
+        lvRank.setAdapter(adapter);
+
         findViewById(R.id.btnAddRecord).setOnClickListener(
                 v -> Toast.makeText(this, R.string.scoreboard_add_pending,
                         Toast.LENGTH_SHORT).show());
+    }
+
+    private void onDeleteRecord(Record record, int position) {
+        // 当前仅从内存列表删除；后续接入 DAO 后同步删除持久化数据
+        adapter.removeRecord(record);
     }
 }
