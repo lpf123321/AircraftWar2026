@@ -387,6 +387,11 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 message.setData(data);
                 handler.sendMessage(message);
             }
+
+            // 关键：游戏结束后立即停止绘制线程。
+            // 否则 BaseGame 仍以约 60fps 绘制背景，占满 CPU，
+            // 导致排行榜页面的主线程收不到/来不及处理触摸事件，最终 ANR。
+            running = false;
         }
     }
 
