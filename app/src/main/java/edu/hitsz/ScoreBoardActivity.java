@@ -6,10 +6,13 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import java.text.SimpleDateFormat;
@@ -48,6 +51,16 @@ public class ScoreBoardActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_score_board);
+
+        View root = findViewById(R.id.scoreBoardRoot);
+        final int baseBottomPadding = root.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            int navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
+                    baseBottomPadding + navBottom);
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(root);
 
         String difficulty = getIntent().getStringExtra(EXTRA_DIFFICULTY);
         if (difficulty == null) {
@@ -93,6 +106,8 @@ public class ScoreBoardActivity extends AppCompatActivity {
                 .setNegativeButton(R.string.scoreboard_cancel, null)
                 .setPositiveButton(R.string.scoreboard_add_confirm, null)
                 .create();
+        // 输入法弹出后对话框会上移；避免用户点到原“添加”位置时误触外部而关闭
+        dialog.setCanceledOnTouchOutside(false);
 
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(v -> {
@@ -116,6 +131,8 @@ public class ScoreBoardActivity extends AppCompatActivity {
                     recordDao.doAdd(new Record(name, score, currentTime()));
                     adapter.setData(recordDao.getAllRecords());
                     dialog.dismiss();
+                    Toast.makeText(this, R.string.scoreboard_add_success,
+                            Toast.LENGTH_SHORT).show();
                 }));
 
         dialog.show();
@@ -145,6 +162,8 @@ public class ScoreBoardActivity extends AppCompatActivity {
         recordDao.doDelete(record.getTime());
         // setData 内部会调用 notifyDataSetChanged() 刷新列表
         adapter.setData(recordDao.getAllRecords());
+        Toast.makeText(this, R.string.scoreboard_delete_success,
+                Toast.LENGTH_SHORT).show();
     }
 
     @Override

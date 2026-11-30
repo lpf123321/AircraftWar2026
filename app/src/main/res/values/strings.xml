@@ -33,6 +33,8 @@
     <string name="scoreboard_add_confirm">添加</string>
     <string name="scoreboard_cancel">取消</string>
     <string name="scoreboard_add_invalid_score">请输入非负整数分数</string>
+    <string name="scoreboard_add_success">记录已添加</string>
+    <string name="scoreboard_delete_success">记录已删除</string>
     <string name="scoreboard_delete">删除记录</string>
     <string name="default_player_name">玩家</string>
 </resources>

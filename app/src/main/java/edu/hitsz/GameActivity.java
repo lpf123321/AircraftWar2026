@@ -89,7 +89,8 @@ public class GameActivity extends AppCompatActivity {
     protected void onDestroy() {
         mHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
-        MyMediaPlayer.release();
-        MySoundPool.release();
+        // 不在这里 release 音频资源：MediaPlayer/SoundPool.release() 可能等待
+        // AudioTrack 释放，在排行榜显示期间阻塞主线程，造成点击无响应/ANR。
+        // 游戏结束时 BaseGame 已 stopAll/pauseAll，资源留给下一次游戏复用。
     }
 }
