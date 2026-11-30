@@ -1,16 +1,19 @@
 package edu.hitsz;
 
 import android.os.Bundle;
+import android.view.View;
+import android.widget.ListView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 /**
- * 空的排行榜页面。
+ * 排行榜页面。
  *
- * <p>实验三只要求游戏结束后通过 Handler 跳转到排行榜页面；
- * 具体成绩数据与排行榜逻辑留到实验四实现。</p>
+ * <p>当前完成页面骨架：表头、ListView、单行布局和“添加记录”按钮。
+ * 数据源、Adapter、删除逻辑与持久化将在后续步骤接入。</p>
  */
 public class ScoreBoardActivity extends AppCompatActivity {
 
@@ -27,5 +30,13 @@ public class ScoreBoardActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_score_board);
+
+        ListView lvRank = findViewById(R.id.lvRank);
+        View emptyView = findViewById(R.id.emptyView);
+        lvRank.setEmptyView(emptyView);
+
+        findViewById(R.id.btnAddRecord).setOnClickListener(
+                v -> Toast.makeText(this, R.string.scoreboard_add_pending,
+                        Toast.LENGTH_SHORT).show());
     }
 }

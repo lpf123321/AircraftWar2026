@@ -19,6 +19,13 @@
     <string name="menu_music_subtitle">游戏背景音乐与音效</string>
 
     <string name="scoreboard_title">排行榜</string>
+    <string name="scoreboard_subtitle">按分数从高到低排序</string>
     <string name="scoreboard_empty">暂无记录</string>
     <string name="scoreboard_empty_hint">完成一局游戏后，成绩会显示在这里</string>
+    <string name="scoreboard_col_rank">排名</string>
+    <string name="scoreboard_col_name">姓名</string>
+    <string name="scoreboard_col_score">分数</string>
+    <string name="scoreboard_add_record">＋ 添加记录</string>
+    <string name="scoreboard_delete">删除记录</string>
+    <string name="scoreboard_add_pending">添加记录功能将在后续实现</string>
 </resources>
