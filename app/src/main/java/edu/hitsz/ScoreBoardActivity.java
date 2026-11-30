@@ -9,19 +9,20 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
-import java.util.ArrayList;
-
 import edu.hitsz.record.Record;
+import edu.hitsz.record.RecordDao;
+import edu.hitsz.record.RecordDaoImpl;
 import edu.hitsz.scoreboard.RankAdapter;
 
 /**
  * 排行榜页面。
  *
- * <p>当前完成页面骨架、ListView、单行布局和 RankAdapter。
- * 数据源、删除持久化与 SQLite 将在后续步骤接入。</p>
+ * <p>使用 Android 文件存储 DAO 读取已有记录并展示；
+ * 删除记录后重新读取数据并刷新 ListView。</p>
  */
 public class ScoreBoardActivity extends AppCompatActivity {
 
+    private RecordDao recordDao;
     private RankAdapter adapter;
 
     @Override
@@ -42,7 +43,8 @@ public class ScoreBoardActivity extends AppCompatActivity {
         View emptyView = findViewById(R.id.emptyView);
         lvRank.setEmptyView(emptyView);
 
-        adapter = new RankAdapter(this, new ArrayList<>(), this::onDeleteRecord);
+        recordDao = new RecordDaoImpl(getApplicationContext());
+        adapter = new RankAdapter(this, recordDao.getAllRecords(), this::onDeleteRecord);
         lvRank.setAdapter(adapter);
 
         findViewById(R.id.btnAddRecord).setOnClickListener(
@@ -51,7 +53,8 @@ public class ScoreBoardActivity extends AppCompatActivity {
     }
 
     private void onDeleteRecord(Record record, int position) {
-        // 当前仅从内存列表删除；后续接入 DAO 后同步删除持久化数据
-        adapter.removeRecord(record);
+        recordDao.doDelete(record.getTime());
+        // setData 内部会调用 notifyDataSetChanged() 刷新列表
+        adapter.setData(recordDao.getAllRecords());
     }
 }

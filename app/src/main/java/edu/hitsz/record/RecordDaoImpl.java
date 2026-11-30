@@ -1,18 +1,36 @@
 package edu.hitsz.record;
 
-import java.io.*;
+import android.content.Context;
+import android.util.Log;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
+/**
+ * 排行榜文件存储 DAO。
+ *
+ * <p>复用 Windows 版 DAO 的读写逻辑，文件路径改为 Android 应用沙箱：
+ * {@code context.getFilesDir()/records.dat}。</p>
+ */
 public class RecordDaoImpl implements RecordDao {
-    private List<Record> records;
-    private final String fileName;
 
-    public RecordDaoImpl(String difficulty) {
+    private static final String TAG = "RecordDaoImpl";
+    private static final String FILE_NAME = "records.dat";
+
+    private List<Record> records;
+    private final File dataFile;
+
+    public RecordDaoImpl(Context context) {
+        Context appContext = context.getApplicationContext();
+        this.dataFile = new File(appContext.getFilesDir(), FILE_NAME);
         this.records = new ArrayList<>();
-        this.fileName = "data_" + difficulty + ".dat";
         readFromFile();
     }
 
@@ -30,30 +48,35 @@ public class RecordDaoImpl implements RecordDao {
 
     @Override
     public void doDelete(String time) {
-        records.removeIf(record -> record.getTime().equals(time));
+        records.removeIf(record -> Objects.equals(record.getTime(), time));
         writeToFile();
     }
 
     @SuppressWarnings("unchecked")
     public void readFromFile() {
-        File file = new File(fileName);
-        if (!file.exists()) {
+        if (!dataFile.exists()) {
             return;
         }
-        try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(file))) {
-            records = (List<Record>) in.readObject();
-        } catch (IOException | ClassNotFoundException e) {
-            e.printStackTrace();
+        try (ObjectInputStream in =
+                     new ObjectInputStream(new FileInputStream(dataFile))) {
+            Object data = in.readObject();
+            if (data instanceof List) {
+                records = (List<Record>) data;
+            } else {
+                records = new ArrayList<>();
+            }
+        } catch (IOException | ClassNotFoundException | ClassCastException e) {
+            Log.e(TAG, "读取排行榜文件失败", e);
             records = new ArrayList<>();
         }
     }
 
     public void writeToFile() {
-        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(fileName))) {
+        try (ObjectOutputStream out =
+                     new ObjectOutputStream(new FileOutputStream(dataFile))) {
             out.writeObject(records);
         } catch (IOException e) {
-            e.printStackTrace();
+            Log.e(TAG, "写入排行榜文件失败", e);
         }
     }
 }
-
