@@ -35,6 +35,7 @@ public class RecordDbDao implements RecordDao {
         SQLiteDatabase db = dbHelper.getReadableDatabase();
 
         String[] columns = {
+                RankDbHelper.COLUMN_ID,
                 RankDbHelper.COLUMN_NAME,
                 RankDbHelper.COLUMN_SCORE,
                 RankDbHelper.COLUMN_TIME
@@ -51,12 +52,14 @@ public class RecordDbDao implements RecordDao {
                 null,
                 RankDbHelper.COLUMN_SCORE + " DESC")) {
 
+            int idIndex = cursor.getColumnIndexOrThrow(RankDbHelper.COLUMN_ID);
             int nameIndex = cursor.getColumnIndexOrThrow(RankDbHelper.COLUMN_NAME);
             int scoreIndex = cursor.getColumnIndexOrThrow(RankDbHelper.COLUMN_SCORE);
             int timeIndex = cursor.getColumnIndexOrThrow(RankDbHelper.COLUMN_TIME);
 
             while (cursor.moveToNext()) {
                 records.add(new Record(
+                        cursor.getLong(idIndex),
                         cursor.getString(nameIndex),
                         cursor.getInt(scoreIndex),
                         cursor.getString(timeIndex)));
@@ -77,12 +80,28 @@ public class RecordDbDao implements RecordDao {
     }
 
     @Override
-    public void doDelete(String time) {
+    public void doDelete(Record record) {
+        if (record == null) {
+            return;
+        }
+
+        // 用数据库主键 _id 精确删除单条记录。
+        // 不能只按 time 删除：同一分钟内的多条记录时间完全相同，
+        // 按 time 会把它们全部删掉。
+        String selection;
+        String[] selectionArgs;
+        if (record.getId() > 0) {
+            selection = RankDbHelper.COLUMN_ID + " = ? AND "
+                    + RankDbHelper.COLUMN_DIFFICULTY + " = ?";
+            selectionArgs = new String[]{
+                    String.valueOf(record.getId()), difficulty};
+        } else {
+            selection = RankDbHelper.COLUMN_TIME + " = ? AND "
+                    + RankDbHelper.COLUMN_DIFFICULTY + " = ?";
+            selectionArgs = new String[]{record.getTime(), difficulty};
+        }
         dbHelper.getWritableDatabase().delete(
-                RankDbHelper.TABLE_NAME,
-                RankDbHelper.COLUMN_TIME + " = ? AND "
-                        + RankDbHelper.COLUMN_DIFFICULTY + " = ?",
-                new String[]{time, difficulty});
+                RankDbHelper.TABLE_NAME, selection, selectionArgs);
     }
 
     /**

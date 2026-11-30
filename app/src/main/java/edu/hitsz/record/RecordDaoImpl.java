@@ -11,7 +11,6 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * 排行榜文件存储 DAO。
@@ -53,9 +52,10 @@ public class RecordDaoImpl implements RecordDao {
     }
 
     @Override
-    public void doDelete(String time) {
-        records.removeIf(record -> Objects.equals(record.getTime(), time));
-        writeToFile();
+    public void doDelete(Record record) {
+        if (record != null && records.remove(record)) {
+            writeToFile();
+        }
     }
 
     @SuppressWarnings("unchecked")

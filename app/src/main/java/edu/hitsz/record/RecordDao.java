@@ -5,6 +5,5 @@ import java.util.List;
 public interface RecordDao {
     List<Record> getAllRecords();
     void doAdd(Record record);
-    void doDelete(String time);
+    void doDelete(Record record);
 }
-

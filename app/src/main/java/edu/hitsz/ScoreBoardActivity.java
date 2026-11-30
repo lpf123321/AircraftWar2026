@@ -159,7 +159,7 @@ public class ScoreBoardActivity extends AppCompatActivity {
     }
 
     private void onDeleteRecord(Record record, int position) {
-        recordDao.doDelete(record.getTime());
+        recordDao.doDelete(record);
         // setData 内部会调用 notifyDataSetChanged() 刷新列表
         adapter.setData(recordDao.getAllRecords());
         Toast.makeText(this, R.string.scoreboard_delete_success,
