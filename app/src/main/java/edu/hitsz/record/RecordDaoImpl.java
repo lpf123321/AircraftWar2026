@@ -22,14 +22,20 @@ import java.util.Objects;
 public class RecordDaoImpl implements RecordDao {
 
     private static final String TAG = "RecordDaoImpl";
-    private static final String FILE_NAME = "records.dat";
 
     private List<Record> records;
     private final File dataFile;
 
     public RecordDaoImpl(Context context) {
+        this(context, "NORMAL");
+    }
+
+    public RecordDaoImpl(Context context, String difficulty) {
         Context appContext = context.getApplicationContext();
-        this.dataFile = new File(appContext.getFilesDir(), FILE_NAME);
+        String safeDifficulty =
+                (difficulty == null || difficulty.isEmpty()) ? "NORMAL" : difficulty;
+        this.dataFile = new File(appContext.getFilesDir(),
+                "data_" + safeDifficulty + ".dat");
         this.records = new ArrayList<>();
         readFromFile();
     }

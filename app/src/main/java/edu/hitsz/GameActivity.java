@@ -33,7 +33,7 @@ public class GameActivity extends AppCompatActivity {
 
     /**
      * 主线程 Handler：系统会为 UI 线程自动初始化 Looper。
-     * BaseGame 子线程通过 sendEmptyMessage() 发送游戏结束消息。
+     * BaseGame 子线程通过 sendMessage() 把分数、难度发送到主线程。
      */
     private final Handler mHandler = new Handler(Looper.getMainLooper()) {
         @Override
@@ -42,7 +42,14 @@ public class GameActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                startActivity(new Intent(GameActivity.this, ScoreBoardActivity.class));
+                Bundle data = msg.getData();
+                int score = data.getInt(BaseGame.KEY_SCORE, 0);
+                String difficulty = data.getString(BaseGame.KEY_DIFFICULTY);
+
+                Intent intent = new Intent(GameActivity.this, ScoreBoardActivity.class);
+                intent.putExtra(ScoreBoardActivity.EXTRA_SCORE, score);
+                intent.putExtra(ScoreBoardActivity.EXTRA_DIFFICULTY, difficulty);
+                startActivity(intent);
                 // 等 game_over 音效播放完再结束游戏页，避免立即释放 SoundPool 截断音效
                 mHandler.postDelayed(GameActivity.this::finish, 1000);
             }

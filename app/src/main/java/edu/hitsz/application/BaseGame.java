@@ -8,7 +8,9 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.os.Bundle;
 import android.os.Handler;
+import android.os.Message;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -73,6 +75,10 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
     /** 游戏结束消息，由子线程发送给主线程 Handler。 */
     public static final int MSG_GAME_OVER = 1;
+
+    /** 游戏结束消息中携带的分数、难度 key。 */
+    public static final String KEY_SCORE = "game_score";
+    public static final String KEY_DIFFICULTY = "game_difficulty";
 
     private static final int ENEMY_MAX_NUMBER = 5;
 
@@ -374,7 +380,12 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             // 子线程不能直接更新 UI：通过主线程 Handler 通知 GameActivity
             Handler handler = gameOverHandler;
             if (handler != null) {
-                handler.sendEmptyMessage(MSG_GAME_OVER);
+                Message message = Message.obtain(handler, MSG_GAME_OVER);
+                Bundle data = new Bundle();
+                data.putInt(KEY_SCORE, score);
+                data.putString(KEY_DIFFICULTY, difficulty);
+                message.setData(data);
+                handler.sendMessage(message);
             }
         }
     }
