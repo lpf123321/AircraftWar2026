@@ -13,13 +13,14 @@ import android.database.sqlite.SQLiteOpenHelper;
 public class RankDbHelper extends SQLiteOpenHelper {
 
     public static final String DB_NAME = "rank.db";
-    public static final int DB_VERSION = 1;
+    public static final int DB_VERSION = 2;
 
     public static final String TABLE_NAME = "rank";
     public static final String COLUMN_ID = "_id";
     public static final String COLUMN_NAME = "name";
     public static final String COLUMN_SCORE = "score";
     public static final String COLUMN_TIME = "time";
+    public static final String COLUMN_DIFFICULTY = "difficulty";
 
     public RankDbHelper(Context context) {
         super(context.getApplicationContext(), DB_NAME, null, DB_VERSION);
@@ -31,13 +32,20 @@ public class RankDbHelper extends SQLiteOpenHelper {
                 + COLUMN_ID + " INTEGER PRIMARY KEY,"
                 + COLUMN_NAME + " TEXT,"
                 + COLUMN_SCORE + " INTEGER,"
-                + COLUMN_TIME + " TEXT)";
+                + COLUMN_TIME + " TEXT,"
+                + COLUMN_DIFFICULTY + " TEXT)";
         db.execSQL(sql);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_NAME);
-        onCreate(db);
+        if (oldVersion < 2) {
+            // 从单表版本升级：补充 difficulty 字段，旧记录默认归入 NORMAL
+            db.execSQL("ALTER TABLE " + TABLE_NAME
+                    + " ADD COLUMN " + COLUMN_DIFFICULTY + " TEXT");
+            db.execSQL("UPDATE " + TABLE_NAME
+                    + " SET " + COLUMN_DIFFICULTY + " = 'NORMAL'"
+                    + " WHERE " + COLUMN_DIFFICULTY + " IS NULL");
+        }
     }
 }

@@ -18,22 +18,21 @@ import java.util.Locale;
 
 import edu.hitsz.application.BaseGame;
 import edu.hitsz.record.Record;
-import edu.hitsz.record.RecordDao;
-import edu.hitsz.record.RecordDaoImpl;
+import edu.hitsz.record.RecordDbDao;
 import edu.hitsz.scoreboard.RankAdapter;
 
 /**
  * 排行榜页面。
  *
- * <p>接收游戏结束传入的分数和难度；第一次创建时写入对应难度的文件存储，
- * 然后读取该难度的已有记录并展示。</p>
+ * <p>接收游戏结束传入的分数和难度；使用 SQLite 按难度保存和读取记录，
+ * 然后交给 RankAdapter 展示。</p>
  */
 public class ScoreBoardActivity extends AppCompatActivity {
 
     public static final String EXTRA_SCORE = "extra_score";
     public static final String EXTRA_DIFFICULTY = "extra_difficulty";
 
-    private RecordDao recordDao;
+    private RecordDbDao recordDao;
     private RankAdapter adapter;
 
     @Override
@@ -56,7 +55,7 @@ public class ScoreBoardActivity extends AppCompatActivity {
         }
         int score = getIntent().getIntExtra(EXTRA_SCORE, -1);
 
-        recordDao = new RecordDaoImpl(getApplicationContext(), difficulty);
+        recordDao = new RecordDbDao(getApplicationContext(), difficulty);
         if (savedInstanceState == null && score >= 0) {
             saveGameResult(score);
         }
@@ -146,5 +145,13 @@ public class ScoreBoardActivity extends AppCompatActivity {
         recordDao.doDelete(record.getTime());
         // setData 内部会调用 notifyDataSetChanged() 刷新列表
         adapter.setData(recordDao.getAllRecords());
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (recordDao != null) {
+            recordDao.close();
+        }
+        super.onDestroy();
     }
 }
