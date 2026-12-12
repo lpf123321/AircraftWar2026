@@ -20,6 +20,7 @@ public final class PvpServer {
 
     private final int port;
     private final Set<ClientSession> sessions = ConcurrentHashMap.newKeySet();
+    private final MatchManager matchManager = new MatchManager();
     private final AtomicBoolean running = new AtomicBoolean(false);
     private volatile ServerSocket serverSocket;
 
@@ -45,7 +46,7 @@ public final class PvpServer {
             while (running.get()) {
                 Socket client = socket.accept();
                 client.setTcpNoDelay(true);
-                ClientSession session = new ClientSession(client, this);
+                ClientSession session = new ClientSession(client, this, matchManager);
                 sessions.add(session);
                 session.start();
                 System.out.println("[server] client connected: " + client.getRemoteSocketAddress()
@@ -63,6 +64,7 @@ public final class PvpServer {
     }
 
     void remove(ClientSession session) {
+        matchManager.onDisconnect(session);
         if (sessions.remove(session)) {
             System.out.println("[server] client disconnected: "
                     + session.getRemoteAddress() + " (online=" + sessions.size() + ")");
@@ -75,6 +77,7 @@ public final class PvpServer {
     public void stop() {
         running.set(false);
         closeServerSocket();
+        matchManager.shutdown();
         for (ClientSession session : sessions) {
             session.close();
         }

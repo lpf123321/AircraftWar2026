@@ -21,6 +21,7 @@ final class ClientSession implements Runnable {
 
     private final Socket socket;
     private final PvpServer server;
+    private final MatchManager matchManager;
     private final AtomicBoolean closed = new AtomicBoolean(false);
     private final Object writeLock = new Object();
 
@@ -28,9 +29,10 @@ final class ClientSession implements Runnable {
     private PrintWriter writer;
     private Thread thread;
 
-    ClientSession(Socket socket, PvpServer server) {
+    ClientSession(Socket socket, PvpServer server, MatchManager matchManager) {
         this.socket = socket;
         this.server = server;
+        this.matchManager = matchManager;
     }
 
     void start() {
@@ -42,6 +44,7 @@ final class ClientSession implements Runnable {
         } catch (IOException e) {
             System.err.println("[server] open streams failed: " + e.getMessage());
             close();
+            server.remove(this);
             return;
         }
 
@@ -92,12 +95,12 @@ final class ClientSession implements Runnable {
             return;
         }
 
-        if (!message.has(Protocol.FIELD_TYPE)) {
+        String type = readString(message, Protocol.FIELD_TYPE);
+        if (type == null || type.isEmpty()) {
             sendError("missing type");
             return;
         }
 
-        String type = message.get(Protocol.FIELD_TYPE).getAsString();
         System.out.println("[server] recv from " + getRemoteAddress() + ": " + line);
 
         if (Protocol.TYPE_PING.equals(type)) {
@@ -105,12 +108,48 @@ final class ClientSession implements Runnable {
             pong.addProperty(Protocol.FIELD_TYPE, Protocol.TYPE_PONG);
             send(pong);
         } else if (Protocol.TYPE_JOIN.equals(type)) {
-            // 第一步占位：真正的配对逻辑从第二步开始实现。
-            JsonObject waiting = new JsonObject();
-            waiting.addProperty(Protocol.FIELD_TYPE, Protocol.TYPE_WAITING);
-            send(waiting);
+            matchManager.onJoin(this, readString(message, Protocol.FIELD_NAME));
+        } else if (Protocol.TYPE_SCORE.equals(type)) {
+            Integer score = readScore(message);
+            if (score == null) {
+                sendError("invalid score");
+                return;
+            }
+            matchManager.onScore(this, score);
+        } else if (Protocol.TYPE_DEAD.equals(type)) {
+            Integer score = readScore(message);
+            if (score == null) {
+                sendError("invalid score");
+                return;
+            }
+            matchManager.onDead(this, score);
+        } else if (Protocol.TYPE_LEAVE.equals(type)) {
+            matchManager.onLeave(this);
         } else {
             sendError("unsupported type: " + type);
+        }
+    }
+
+    private static String readString(JsonObject message, String field) {
+        if (!message.has(field) || message.get(field).isJsonNull()) {
+            return null;
+        }
+        try {
+            return message.get(field).getAsString();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static Integer readScore(JsonObject message) {
+        if (!message.has(Protocol.FIELD_SCORE)
+                || message.get(Protocol.FIELD_SCORE).isJsonNull()) {
+            return null;
+        }
+        try {
+            return message.get(Protocol.FIELD_SCORE).getAsInt();
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 

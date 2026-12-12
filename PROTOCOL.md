@@ -70,7 +70,7 @@ These messages are reserved for step 2 (matching and score relay).
 | `myScore` | int | Final score of the receiving player |
 | `opponentScore` | int | Final score of the opponent |
 
-## 5. Match rules (step 2)
+## 5. Match rules
 
 1. First client enters the waiting queue and receives `WAITING`.
 2. Second client creates a room; both receive `START`.
@@ -80,19 +80,24 @@ These messages are reserved for step 2 (matching and score relay).
 6. Higher score wins; equal scores are a draw.
 7. If a player disconnects, the opponent receives `OPPONENT_LEFT`.
 
-## 6. Step 1 scope
+## 6. Current implementation
 
-Implemented now:
+Implemented:
 
 - TCP server on port 8888
 - Client connection and disconnect handling
 - UTF-8 line-delimited JSON
-- `CONNECTED`, `PING`/`PONG`, basic `JOIN` placeholder
-- Invalid JSON returns `ERROR`
+- `CONNECTED`, `PING`/`PONG`, `JOIN`
+- Waiting queue and pairing
+- `START` with player index and opponent name
+- `SCORE` relay
+- `DEAD` / `OPPONENT_DEAD`
+- `RESULT` with winner and final scores
+- Disconnect notification
+- Multiple sequential rooms (third/fourth clients)
 
 Not implemented yet:
 
-- Pairing two clients
-- Score relay
-- Death/result calculation
 - Cloud leaderboard HTTP endpoints
+- Reconnect
+- Authentication / rate limiting

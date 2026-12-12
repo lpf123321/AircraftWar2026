@@ -23,10 +23,11 @@ public final class GameServer {
         }
 
         PvpServer server = new PvpServer(port);
+        // 注册 JVM 关闭钩子
         Runtime.getRuntime().addShutdownHook(new Thread(server::stop, "server-shutdown"));
 
         try {
-            server.start();
+            server.start(); // 调用start进入accept循环
         } catch (Exception e) {
             System.err.println("[server] failed to start: " + e.getMessage());
             e.printStackTrace();
