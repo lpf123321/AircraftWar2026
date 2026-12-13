@@ -173,11 +173,14 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/cardPvp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:alpha="0.94"
             android:background="@drawable/bg_card_pvp"
+            android:clickable="true"
             android:elevation="8dp"
+            android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="20dp">

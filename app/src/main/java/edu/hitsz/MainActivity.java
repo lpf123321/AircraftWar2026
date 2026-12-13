@@ -34,12 +34,17 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         setupMusicSwitch();
 
+        // 创建三个难度按钮，基于监听的事件处理方法
         findViewById(R.id.btnEasy).setOnClickListener(
                 v -> startGame(BaseGame.DIFFICULTY_EASY));
         findViewById(R.id.btnNormal).setOnClickListener(
                 v -> startGame(BaseGame.DIFFICULTY_NORMAL));
         findViewById(R.id.btnHard).setOnClickListener(
                 v -> startGame(BaseGame.DIFFICULTY_HARD));
+
+        // 双人对战入口
+        findViewById(R.id.cardPvp).setOnClickListener(
+                v -> startActivity(new Intent(this, PvpActivity.class)));
     }
 
     private void setupMusicSwitch() {
@@ -53,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
 
     /**
      * 把选中的难度和音乐开关状态通过 Intent 传给 GameActivity。
+     * {@link startGame}->StartActivity->GameActivity.onCreate()->BaseGame 构造函数->surfaceCreated()
      */
     private void startGame(String difficulty) {
         Intent intent = new Intent(this, GameActivity.class);

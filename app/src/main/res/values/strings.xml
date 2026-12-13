@@ -10,7 +10,31 @@
 
     <string name="menu_friend_badge">好友组队</string>
     <string name="menu_pvp_title">双人对战 / PvP</string>
-    <string name="menu_pvp_subtitle">邀请在线好友，进入竞技战场</string>
+    <string name="menu_pvp_subtitle">连接服务器，与好友实时对战</string>
+
+    <string name="pvp_title">联机对战</string>
+    <string name="pvp_subtitle">输入服务器地址，等待好友加入</string>
+    <string name="pvp_server_label">服务器地址</string>
+    <string name="pvp_server_hint">例如 10.0.2.2</string>
+    <string name="pvp_port_label">端口</string>
+    <string name="pvp_name_label">玩家名</string>
+    <string name="pvp_name_hint">玩家</string>
+    <string name="pvp_connect">连接并匹配</string>
+    <string name="pvp_connecting">连接中…</string>
+    <string name="pvp_connected">已连接，正在加入…</string>
+    <string name="pvp_waiting">等待对手加入…</string>
+    <string name="pvp_matched">匹配成功！对手：%1$s</string>
+    <string name="pvp_matched_short">已匹配</string>
+    <string name="pvp_opponent_dead">对方已阵亡，得分 %1$d</string>
+    <string name="pvp_result">本局结束：我方 %1$d，对方 %2$d</string>
+    <string name="pvp_opponent_left">对手已离开对局</string>
+    <string name="pvp_error">连接失败：%1$s</string>
+    <string name="pvp_disconnected">连接已断开</string>
+    <string name="pvp_idle">输入服务器地址后点击连接</string>
+    <string name="pvp_invalid_host">请输入服务器地址</string>
+    <string name="pvp_invalid_port">端口必须是 1-65535</string>
+    <string name="pvp_back">返回</string>
+    <string name="pvp_matched_hint">匹配成功，下一步进入游戏</string>
 
     <string name="menu_icon_enemy">敌机图标</string>
     <string name="menu_icon_plane">战机图标</string>
