@@ -1,0 +1,15 @@
+.idea/
+.gradle/
+build/
+local.properties
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+cloud_rank.db
+cloud_rank.db-shm
+cloud_rank.db-wal
+
+server-console.log
+server-console.err.log
