@@ -35,12 +35,41 @@
     <string name="pvp_invalid_port">端口必须是 1-65535</string>
     <string name="pvp_back">返回</string>
     <string name="pvp_matched_hint">匹配成功，下一步进入游戏</string>
+    <string name="pvp_my_score_zero">我方：0</string>
+    <string name="pvp_opponent_score_zero">对手：0</string>
+    <string name="pvp_my_score">我方：%1$d</string>
+    <string name="pvp_opponent_score">对手：%1$d</string>
+    <string name="pvp_game_status_playing">对战中</string>
+    <string name="pvp_game_status_opponent">对手：%1$s</string>
+    <string name="pvp_waiting_result">你已阵亡，等待对方…</string>
+    <string name="pvp_result_title">对局结束</string>
+    <string name="pvp_win">胜利！</string>
+    <string name="pvp_lose">惜败</string>
+    <string name="pvp_draw">平局</string>
+    <string name="pvp_result_message">我方：%1$d\n对方：%2$d</string>
+    <string name="pvp_back_to_menu">返回主界面</string>
+    <string name="pvp_opponent_left_message">对手已离开对局</string>
+    <string name="pvp_network_error_title">连接异常</string>
 
     <string name="menu_icon_enemy">敌机图标</string>
     <string name="menu_icon_plane">战机图标</string>
 
     <string name="menu_music_title">背景音乐</string>
     <string name="menu_music_subtitle">游戏背景音乐与音效</string>
+    <string name="menu_cloud_rank">云排行榜</string>
+
+    <string name="cloud_title">云排行榜</string>
+    <string name="cloud_subtitle">服务器：%1$s</string>
+    <string name="cloud_col_difficulty">难度</string>
+    <string name="cloud_empty">暂无云端记录</string>
+    <string name="cloud_empty_hint">完成联机对战后会自动上传成绩</string>
+    <string name="cloud_refresh">刷新</string>
+    <string name="cloud_back">返回</string>
+    <string name="cloud_loading">加载中…</string>
+    <string name="cloud_load_success">已加载 %1$d 条记录</string>
+    <string name="cloud_load_failure">加载失败：%1$s</string>
+    <string name="pvp_upload_success">成绩已上传云排行榜</string>
+    <string name="pvp_upload_failure">云排行榜上传失败：%1$s</string>
 
     <string name="scoreboard_title">排行榜</string>
     <string name="scoreboard_subtitle">按分数从高到低排序</string>

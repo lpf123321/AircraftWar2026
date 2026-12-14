@@ -1,27 +1,37 @@
 package edu.hitsz;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import edu.hitsz.application.BaseGame;
+import edu.hitsz.application.NormalGame;
+import edu.hitsz.network.CloudRankClient;
 import edu.hitsz.network.GameClient;
 import edu.hitsz.network.NetworkConfig;
 
 /**
- * 联机对战连接页面。
+ * 联机对战页面。
  *
- * <p>第 3 步只完成连接、等待和匹配成功展示；
- * 真正的游戏画面和分数同步在第 4 步接入。</p>
+ * <p>第 4 步：收到 START 后创建普通难度游戏，定时同步我方分数；
+ * 游戏结束时上报 DEAD，收到 RESULT 后显示最终比分。</p>
  */
 public class PvpActivity extends AppCompatActivity implements GameClient.Listener {
+
+    private static final long SCORE_SYNC_INTERVAL_MS = 200L;
 
     private EditText etHost;
     private EditText etPort;
@@ -30,7 +40,54 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
     private ProgressBar progress;
     private Button btnConnect;
 
+    private FrameLayout gameContainer;
+    private TextView tvMyScore;
+    private TextView tvOpponentScore;
+    private TextView tvGameStatus;
+
     private GameClient client;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private NormalGame game;
+    private boolean inGame;
+    private boolean deadSent;
+    private boolean finishDialogShown;
+    private int myPlayer;
+    private int myScore;
+    private int opponentScore;
+    private int lastSentScore = -1;
+    private String opponentName = "";
+
+    private final Handler gameOverHandler = new Handler(Looper.getMainLooper()) {
+        @Override
+        public void handleMessage(Message msg) {
+            if (msg.what == BaseGame.MSG_GAME_OVER && inGame) {
+                int score = msg.getData().getInt(BaseGame.KEY_SCORE, 0);
+                handleLocalDeath(score);
+            }
+        }
+    };
+
+    private final Runnable scorePoller = new Runnable() {
+        @Override
+        public void run() {
+            if (!inGame || game == null || deadSent) {
+                return;
+            }
+
+            int current = game.getScore();
+            if (current != lastSentScore) {
+                lastSentScore = current;
+                if (client != null) {
+                    client.sendScore(current);
+                }
+            }
+            if (tvMyScore != null) {
+                tvMyScore.setText(getString(R.string.pvp_my_score, current));
+            }
+            mainHandler.postDelayed(this, SCORE_SYNC_INTERVAL_MS);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -108,6 +165,9 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
     }
 
     private void resetToIdle(String status) {
+        if (inGame) {
+            return;
+        }
         closeClient();
         etHost.setEnabled(true);
         etPort.setEnabled(true);
@@ -131,7 +191,7 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
 
     @Override
     public void onConnected() {
-        if (!isActive()) {
+        if (!isActive() || inGame) {
             return;
         }
         progress.setVisibility(View.VISIBLE);
@@ -140,7 +200,7 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
 
     @Override
     public void onWaiting() {
-        if (!isActive()) {
+        if (!isActive() || inGame) {
             return;
         }
         progress.setVisibility(View.VISIBLE);
@@ -149,59 +209,201 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
 
     @Override
     public void onStart(int player, String opponent) {
-        if (!isActive()) {
+        if (!isActive() || inGame) {
             return;
         }
-        progress.setVisibility(View.GONE);
-        btnConnect.setEnabled(false);
-        btnConnect.setText(R.string.pvp_matched_short);
-        tvStatus.setText(getString(R.string.pvp_matched, opponent));
-        Toast.makeText(this, R.string.pvp_matched_hint, Toast.LENGTH_SHORT).show();
+        myPlayer = player;
+        opponentName = opponent == null ? "" : opponent;
+        inGame = true;
+        startPvpGame();
+    }
+
+    private void startPvpGame() {
+        setContentView(R.layout.activity_pvp_game);
+
+        gameContainer = findViewById(R.id.pvpGameContainer);
+        tvMyScore = findViewById(R.id.tvPvpMyScore);
+        tvOpponentScore = findViewById(R.id.tvPvpOpponentScore);
+        tvGameStatus = findViewById(R.id.tvPvpGameStatus);
+
+        tvMyScore.setText(getString(R.string.pvp_my_score, 0));
+        tvOpponentScore.setText(getString(R.string.pvp_opponent_score, 0));
+        tvGameStatus.setText(getString(R.string.pvp_game_status_opponent, opponentName));
+
+        game = new NormalGame(this);
+        game.setGameOverHandler(gameOverHandler);
+        gameContainer.addView(game, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        Toast.makeText(this, getString(R.string.pvp_matched, opponentName),
+                Toast.LENGTH_SHORT).show();
+        mainHandler.postDelayed(scorePoller, SCORE_SYNC_INTERVAL_MS);
+    }
+
+    private void handleLocalDeath(int score) {
+        if (deadSent) {
+            return;
+        }
+        deadSent = true;
+        myScore = Math.max(0, score);
+        lastSentScore = myScore;
+        mainHandler.removeCallbacks(scorePoller);
+
+        if (client != null) {
+            client.sendDead(myScore);
+        }
+        if (tvMyScore != null) {
+            tvMyScore.setText(getString(R.string.pvp_my_score, myScore));
+        }
+        if (tvGameStatus != null) {
+            tvGameStatus.setText(R.string.pvp_waiting_result);
+        }
     }
 
     @Override
     public void onScore(int player, int score) {
-        // 第 4 步接入游戏画面后更新对手分数。
+        if (!isActive() || !inGame) {
+            return;
+        }
+        opponentScore = Math.max(0, score);
+        if (tvOpponentScore != null) {
+            tvOpponentScore.setText(getString(R.string.pvp_opponent_score, opponentScore));
+        }
     }
 
     @Override
     public void onOpponentDead(int score) {
-        if (isActive()) {
-            tvStatus.setText(getString(R.string.pvp_opponent_dead, score));
+        if (!isActive() || !inGame) {
+            return;
         }
+        opponentScore = Math.max(0, score);
+        if (tvOpponentScore != null) {
+            tvOpponentScore.setText(getString(R.string.pvp_opponent_score, opponentScore));
+        }
+        if (tvGameStatus != null) {
+            tvGameStatus.setText(getString(R.string.pvp_opponent_dead, opponentScore));
+        }
+        Toast.makeText(this, getString(R.string.pvp_opponent_dead, opponentScore),
+                Toast.LENGTH_SHORT).show();
     }
 
     @Override
-    public void onResult(int winner, int myScore, int opponentScore) {
-        if (isActive()) {
-            tvStatus.setText(getString(R.string.pvp_result, myScore, opponentScore));
+    public void onResult(int winner, int myFinalScore, int opponentFinalScore) {
+        if (!isActive()) {
+            return;
         }
+        mainHandler.removeCallbacks(scorePoller);
+        myScore = Math.max(0, myFinalScore);
+        opponentScore = Math.max(0, opponentFinalScore);
+
+        String title;
+        if (winner == 0) {
+            title = getString(R.string.pvp_draw);
+        } else if (winner == myPlayer) {
+            title = getString(R.string.pvp_win);
+        } else {
+            title = getString(R.string.pvp_lose);
+        }
+        String message = getString(R.string.pvp_result_message, myScore, opponentScore);
+        uploadCloudResult(myScore);
+        showFinishDialog(title, message);
+    }
+
+    private void uploadCloudResult(int score) {
+        CloudRankClient cloudClient = new CloudRankClient(this);
+        cloudClient.upload(NetworkConfig.loadName(this), score, "NORMAL",
+                new CloudRankClient.UploadCallback() {
+                    @Override
+                    public void onSuccess() {
+                        if (isActive()) {
+                            Toast.makeText(PvpActivity.this,
+                                    R.string.pvp_upload_success,
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(String message) {
+                        if (isActive()) {
+                            Toast.makeText(PvpActivity.this,
+                                    getString(R.string.pvp_upload_failure, message),
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
     }
 
     @Override
     public void onOpponentLeft() {
-        if (isActive()) {
+        if (!isActive()) {
+            return;
+        }
+        if (inGame) {
+            showFinishDialog(getString(R.string.pvp_result_title),
+                    getString(R.string.pvp_opponent_left_message));
+        } else {
             resetToIdle(getString(R.string.pvp_opponent_left));
         }
     }
 
     @Override
     public void onError(String message) {
-        if (isActive()) {
+        if (!isActive()) {
+            return;
+        }
+        if (inGame) {
+            showFinishDialog(getString(R.string.pvp_network_error_title),
+                    getString(R.string.pvp_error, message));
+        } else {
             resetToIdle(getString(R.string.pvp_error, message));
         }
     }
 
     @Override
     public void onDisconnected() {
-        if (isActive()) {
+        if (!isActive()) {
+            return;
+        }
+        if (inGame) {
+            showFinishDialog(getString(R.string.pvp_network_error_title),
+                    getString(R.string.pvp_disconnected));
+        } else {
             resetToIdle(getString(R.string.pvp_disconnected));
         }
     }
 
+    private void showFinishDialog(String title, String message) {
+        if (isFinishing() || finishDialogShown) {
+            return;
+        }
+        finishDialogShown = true;
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setCancelable(false)
+                .setPositiveButton(R.string.pvp_back_to_menu,
+                        (dialog, which) -> finish())
+                .show();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (inGame && client != null) {
+            client.sendLeave();
+        }
+        super.onBackPressed();
+    }
+
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacks(scorePoller);
+        gameOverHandler.removeCallbacksAndMessages(null);
         closeClient();
+        if (gameContainer != null) {
+            gameContainer.removeAllViews();
+        }
+        game = null;
         super.onDestroy();
     }
 }

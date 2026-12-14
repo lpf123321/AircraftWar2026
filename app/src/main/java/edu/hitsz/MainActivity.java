@@ -45,6 +45,10 @@ public class MainActivity extends AppCompatActivity {
         // 双人对战入口
         findViewById(R.id.cardPvp).setOnClickListener(
                 v -> startActivity(new Intent(this, PvpActivity.class)));
+
+        // 云排行榜入口
+        findViewById(R.id.btnCloudRank).setOnClickListener(
+                v -> startActivity(new Intent(this, CloudRankActivity.class)));
     }
 
     private void setupMusicSwitch() {

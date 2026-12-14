@@ -112,7 +112,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** 背景滚动偏移量，单位屏幕像素。 */
     private float backgroundOffset;
 
-    private int score;
+    private volatile int score;
     private int enemySpawnCounter;
     private int heroShootCounter;
     private int enemyShootCounter;
@@ -205,6 +205,13 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
     public String getDifficulty() {
         return difficulty;
+    }
+
+    /**
+     * 当前分数。联机页面会在主线程定时读取并同步给服务端。
+     */
+    public int getScore() {
+        return score;
     }
 
     /**
