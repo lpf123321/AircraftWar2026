@@ -73,6 +73,8 @@ public final class CloudRankHttpServer {
                     handlePost(exchange);
                 } else if ("GET".equalsIgnoreCase(method)) {
                     handleGet(exchange);
+                } else if ("DELETE".equalsIgnoreCase(method)) {
+                    handleDelete(exchange);
                 } else {
                     replyError(exchange, 405, "method not allowed");
                 }
@@ -161,6 +163,47 @@ public final class CloudRankHttpServer {
                 replyJson(exchange, 200, gson.toJson(ranks));
             } catch (SQLException e) {
                 System.err.println("[cloud] query failed: " + e.getMessage());
+                replyError(exchange, 500, "database error");
+            }
+        }
+
+        private void handleDelete(HttpExchange exchange) throws IOException {
+            String path = exchange.getRequestURI().getPath();
+            String prefix = "/api/ranks";
+            String suffix = path.length() > prefix.length()
+                    ? path.substring(prefix.length()) : "";
+
+            try {
+                if (suffix.isEmpty() || "/".equals(suffix)) {
+                    Map<String, String> query =
+                            parseQuery(exchange.getRequestURI().getRawQuery());
+                    String difficulty = query.get("difficulty");
+                    if (difficulty != null && !difficulty.isEmpty()) {
+                        difficulty = difficulty.toUpperCase();
+                        if (!isValidDifficulty(difficulty)) {
+                            replyError(exchange, 400, "invalid difficulty");
+                            return;
+                        }
+                    }
+                    int deleted = dao.clear(difficulty);
+                    replyJson(exchange, 200,
+                            "{\"code\":0,\"deleted\":" + deleted + "}");
+                    return;
+                }
+
+                if (!suffix.startsWith("/")) {
+                    replyError(exchange, 404, "not found");
+                    return;
+                }
+
+                long id = Long.parseLong(suffix.substring(1));
+                int deleted = dao.deleteById(id);
+                replyJson(exchange, 200,
+                        "{\"code\":0,\"deleted\":" + deleted + "}");
+            } catch (NumberFormatException e) {
+                replyError(exchange, 400, "invalid id");
+            } catch (SQLException e) {
+                System.err.println("[cloud] delete failed: " + e.getMessage());
                 replyError(exchange, 500, "database error");
             }
         }

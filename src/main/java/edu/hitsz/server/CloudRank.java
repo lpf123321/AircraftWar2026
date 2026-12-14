@@ -5,6 +5,7 @@ package edu.hitsz.server;
  */
 public final class CloudRank {
 
+    private long id;
     private String name;
     private int score;
     private String difficulty;
@@ -14,10 +15,24 @@ public final class CloudRank {
     }
 
     public CloudRank(String name, int score, String difficulty, String time) {
+        this(0L, name, score, difficulty, time);
+    }
+
+    public CloudRank(long id, String name, int score,
+                     String difficulty, String time) {
+        this.id = id;
         this.name = name;
         this.score = score;
         this.difficulty = difficulty;
         this.time = time;
+    }
+
+    public long getId() {
+        return id;
+    }
+
+    public void setId(long id) {
+        this.id = id;
     }
 
     public String getName() {

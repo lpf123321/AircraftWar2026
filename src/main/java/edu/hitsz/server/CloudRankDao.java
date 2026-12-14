@@ -54,10 +54,10 @@ final class CloudRankDao {
     List<CloudRank> query(String difficulty, int limit) throws SQLException {
         String sql;
         if (difficulty == null || difficulty.isEmpty()) {
-            sql = "SELECT name, score, difficulty, time FROM " + TABLE
+            sql = "SELECT _id, name, score, difficulty, time FROM " + TABLE
                     + " ORDER BY score DESC LIMIT ?";
         } else {
-            sql = "SELECT name, score, difficulty, time FROM " + TABLE
+            sql = "SELECT _id, name, score, difficulty, time FROM " + TABLE
                     + " WHERE difficulty = ? ORDER BY score DESC LIMIT ?";
         }
 
@@ -73,6 +73,7 @@ final class CloudRankDao {
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
                     result.add(new CloudRank(
+                            resultSet.getLong("_id"),
                             resultSet.getString("name"),
                             resultSet.getInt("score"),
                             resultSet.getString("difficulty"),
@@ -81,6 +82,31 @@ final class CloudRankDao {
             }
         }
         return result;
+    }
+
+    int clear(String difficulty) throws SQLException {
+        String sql;
+        if (difficulty == null || difficulty.isEmpty()) {
+            sql = "DELETE FROM " + TABLE;
+        } else {
+            sql = "DELETE FROM " + TABLE + " WHERE difficulty = ?";
+        }
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (difficulty != null && !difficulty.isEmpty()) {
+                statement.setString(1, difficulty);
+            }
+            return statement.executeUpdate();
+        }
+    }
+
+    int deleteById(long id) throws SQLException {
+        String sql = "DELETE FROM " + TABLE + " WHERE _id = ?";
+        try (Connection connection = open();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, id);
+            return statement.executeUpdate();
+        }
     }
 
     private Connection open() throws SQLException {

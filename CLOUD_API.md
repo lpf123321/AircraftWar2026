@@ -71,7 +71,53 @@ GET /api/ranks?difficulty=HARD&limit=20
 
 服务端按 `score DESC` 排序，排序在 SQL 中完成。
 
-## 4. 错误响应
+## 4. 删除与清空（管理接口）
+
+### 删除单条记录
+
+```http
+DELETE /api/ranks/{id}
+```
+
+示例：
+
+```http
+DELETE /api/ranks/3
+```
+
+响应：
+
+```json
+{"code":0,"deleted":1}
+```
+
+`id` 可以从 `GET /api/ranks` 返回的 `id` 字段获取。
+
+### 清空全部记录
+
+```http
+DELETE /api/ranks
+```
+
+响应：
+
+```json
+{"code":0,"deleted":20}
+```
+
+### 按难度清空
+
+```http
+DELETE /api/ranks?difficulty=HARD
+```
+
+响应：
+
+```json
+{"code":0,"deleted":5}
+```
+
+## 5. 错误响应
 
 ```json
 {"code":400,"message":"invalid difficulty"}

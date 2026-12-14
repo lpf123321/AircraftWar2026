@@ -10,3 +10,6 @@ captures/
 cloud_rank.db
 cloud_rank.db-shm
 cloud_rank.db-wal
+
+server-console.log
+server-console.err.log
