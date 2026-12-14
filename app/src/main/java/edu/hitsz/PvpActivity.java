@@ -9,6 +9,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -18,6 +19,8 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import edu.hitsz.application.BaseGame;
+import edu.hitsz.application.EasyGame;
+import edu.hitsz.application.HardGame;
 import edu.hitsz.application.NormalGame;
 import edu.hitsz.network.CloudRankClient;
 import edu.hitsz.network.GameClient;
@@ -36,6 +39,7 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
     private EditText etHost;
     private EditText etPort;
     private EditText etName;
+    private Spinner spinnerDifficulty;
     private TextView tvStatus;
     private ProgressBar progress;
     private Button btnConnect;
@@ -48,7 +52,7 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
     private GameClient client;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private NormalGame game;
+    private BaseGame game;
     private boolean inGame;
     private boolean deadSent;
     private boolean finishDialogShown;
@@ -57,6 +61,7 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
     private int opponentScore;
     private int lastSentScore = -1;
     private String opponentName = "";
+    private String currentDifficulty = NetworkConfig.DEFAULT_DIFFICULTY;
 
     private final Handler gameOverHandler = new Handler(Looper.getMainLooper()) {
         @Override
@@ -106,6 +111,7 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
         etHost = findViewById(R.id.etHost);
         etPort = findViewById(R.id.etPort);
         etName = findViewById(R.id.etName);
+        spinnerDifficulty = findViewById(R.id.spinnerPvpDifficulty);
         tvStatus = findViewById(R.id.tvPvpStatus);
         progress = findViewById(R.id.pvpProgress);
         btnConnect = findViewById(R.id.btnConnect);
@@ -113,6 +119,8 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
         etHost.setText(NetworkConfig.loadHost(this));
         etPort.setText(String.valueOf(NetworkConfig.loadPort(this)));
         etName.setText(NetworkConfig.loadName(this));
+        spinnerDifficulty.setSelection(
+                positionForDifficulty(NetworkConfig.loadDifficulty(this)), false);
 
         btnConnect.setOnClickListener(v -> connect());
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
@@ -142,18 +150,21 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
             name = NetworkConfig.DEFAULT_NAME;
             etName.setText(name);
         }
-        NetworkConfig.save(this, host, port, name);
+        String difficulty = difficultyForPosition(
+                spinnerDifficulty.getSelectedItemPosition());
+        NetworkConfig.save(this, host, port, name, difficulty);
 
         closeClient();
         client = new GameClient();
         setConnectingUi();
-        client.connect(host, port, name, this);
+        client.connect(host, port, name, difficulty, this);
     }
 
     private void setConnectingUi() {
         etHost.setEnabled(false);
         etPort.setEnabled(false);
         etName.setEnabled(false);
+        spinnerDifficulty.setEnabled(false);
         btnConnect.setEnabled(false);
         btnConnect.setText(R.string.pvp_connecting);
         progress.setVisibility(View.VISIBLE);
@@ -172,6 +183,7 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
         etHost.setEnabled(true);
         etPort.setEnabled(true);
         etName.setEnabled(true);
+        spinnerDifficulty.setEnabled(true);
         btnConnect.setEnabled(true);
         btnConnect.setText(R.string.pvp_connect);
         progress.setVisibility(View.GONE);
@@ -189,6 +201,26 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
         return !isFinishing() && !isDestroyed();
     }
 
+    private static int positionForDifficulty(String difficulty) {
+        if (BaseGame.DIFFICULTY_EASY.equals(difficulty)) {
+            return 0;
+        }
+        if (BaseGame.DIFFICULTY_HARD.equals(difficulty)) {
+            return 2;
+        }
+        return 1;
+    }
+
+    private static String difficultyForPosition(int position) {
+        if (position == 0) {
+            return BaseGame.DIFFICULTY_EASY;
+        }
+        if (position == 2) {
+            return BaseGame.DIFFICULTY_HARD;
+        }
+        return BaseGame.DIFFICULTY_NORMAL;
+    }
+
     @Override
     public void onConnected() {
         if (!isActive() || inGame) {
@@ -199,21 +231,34 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
     }
 
     @Override
-    public void onWaiting() {
+    public void onWaiting(String difficulty) {
         if (!isActive() || inGame) {
             return;
         }
         progress.setVisibility(View.VISIBLE);
-        tvStatus.setText(R.string.pvp_waiting);
+        tvStatus.setText(getString(R.string.pvp_waiting_difficulty,
+                difficultyLabel(difficulty)));
+    }
+
+    private String difficultyLabel(String difficulty) {
+        if (BaseGame.DIFFICULTY_EASY.equals(difficulty)) {
+            return getString(R.string.menu_easy);
+        }
+        if (BaseGame.DIFFICULTY_HARD.equals(difficulty)) {
+            return getString(R.string.menu_hard);
+        }
+        return getString(R.string.menu_normal);
     }
 
     @Override
-    public void onStart(int player, String opponent) {
+    public void onStart(int player, String opponent, String difficulty) {
         if (!isActive() || inGame) {
             return;
         }
         myPlayer = player;
         opponentName = opponent == null ? "" : opponent;
+        currentDifficulty = difficulty == null
+                ? NetworkConfig.DEFAULT_DIFFICULTY : difficulty;
         inGame = true;
         startPvpGame();
     }
@@ -230,7 +275,13 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
         tvOpponentScore.setText(getString(R.string.pvp_opponent_score, 0));
         tvGameStatus.setText(getString(R.string.pvp_game_status_opponent, opponentName));
 
-        game = new NormalGame(this);
+        if (BaseGame.DIFFICULTY_EASY.equals(currentDifficulty)) {
+            game = new EasyGame(this);
+        } else if (BaseGame.DIFFICULTY_HARD.equals(currentDifficulty)) {
+            game = new HardGame(this);
+        } else {
+            game = new NormalGame(this);
+        }
         game.setGameOverHandler(gameOverHandler);
         gameContainer.addView(game, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -312,7 +363,7 @@ public class PvpActivity extends AppCompatActivity implements GameClient.Listene
 
     private void uploadCloudResult(int score) {
         CloudRankClient cloudClient = new CloudRankClient(this);
-        cloudClient.upload(NetworkConfig.loadName(this), score, "NORMAL",
+        cloudClient.upload(NetworkConfig.loadName(this), score, currentDifficulty,
                 new CloudRankClient.UploadCallback() {
                     @Override
                     public void onSuccess() {

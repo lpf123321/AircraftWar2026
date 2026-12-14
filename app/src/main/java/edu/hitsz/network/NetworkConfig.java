@@ -14,10 +14,12 @@ public final class NetworkConfig {
     private static final String KEY_HOST = "server_host";
     private static final String KEY_PORT = "server_port";
     private static final String KEY_NAME = "player_name";
+    private static final String KEY_DIFFICULTY = "pvp_difficulty";
 
     public static final String DEFAULT_HOST = "10.0.2.2";
     public static final int DEFAULT_PORT = 8888;
     public static final String DEFAULT_NAME = "玩家";
+    public static final String DEFAULT_DIFFICULTY = "NORMAL";
 
     private NetworkConfig() {
     }
@@ -34,11 +36,17 @@ public final class NetworkConfig {
         return preferences(context).getString(KEY_NAME, DEFAULT_NAME);
     }
 
-    public static void save(Context context, String host, int port, String name) {
+    public static String loadDifficulty(Context context) {
+        return preferences(context).getString(KEY_DIFFICULTY, DEFAULT_DIFFICULTY);
+    }
+
+    public static void save(Context context, String host, int port,
+                            String name, String difficulty) {
         preferences(context).edit()
                 .putString(KEY_HOST, host)
                 .putInt(KEY_PORT, port)
                 .putString(KEY_NAME, name)
+                .putString(KEY_DIFFICULTY, difficulty)
                 .apply();
     }
 

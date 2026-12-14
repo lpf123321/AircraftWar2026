@@ -37,9 +37,9 @@ public final class GameClient {
     public interface Listener {
         void onConnected();
 
-        void onWaiting();
+        void onWaiting(String difficulty);
 
-        void onStart(int player, String opponent);
+        void onStart(int player, String opponent, String difficulty);
 
         void onScore(int player, int score);
 
@@ -71,11 +71,13 @@ public final class GameClient {
     private Thread writerThread;
 
     private String playerName = NetworkConfig.DEFAULT_NAME;
+    private String difficulty = NetworkConfig.DEFAULT_DIFFICULTY;
 
     /**
      * 连接服务器。连接成功后等待服务端 CONNECTED，再自动发送 JOIN。
      */
-    public void connect(String host, int port, String name, Listener listener) {
+    public void connect(String host, int port, String name,
+                        String difficulty, Listener listener) {
         if (!started.compareAndSet(false, true)) {
             listener.onError("客户端已经启动");
             return;
@@ -84,6 +86,8 @@ public final class GameClient {
         this.listener = listener;
         this.playerName = (name == null || name.trim().isEmpty())
                 ? NetworkConfig.DEFAULT_NAME : name.trim();
+        this.difficulty = (difficulty == null || difficulty.trim().isEmpty())
+                ? NetworkConfig.DEFAULT_DIFFICULTY : difficulty.trim();
 
         connectThread = new Thread(() -> connectInternal(host, port), "pvp-connect");
         connectThread.setDaemon(true);
@@ -183,12 +187,15 @@ public final class GameClient {
                     }
                     break;
                 case PvpProtocol.TYPE_WAITING:
-                    notifyWaiting();
+                    notifyWaiting(message.optString(PvpProtocol.FIELD_DIFFICULTY,
+                            NetworkConfig.DEFAULT_DIFFICULTY));
                     break;
                 case PvpProtocol.TYPE_START:
                     notifyStart(
                             message.optInt(PvpProtocol.FIELD_PLAYER, 0),
-                            message.optString(PvpProtocol.FIELD_OPPONENT, ""));
+                            message.optString(PvpProtocol.FIELD_OPPONENT, ""),
+                            message.optString(PvpProtocol.FIELD_DIFFICULTY,
+                                    NetworkConfig.DEFAULT_DIFFICULTY));
                     break;
                 case PvpProtocol.TYPE_SCORE:
                     notifyScore(
@@ -224,6 +231,7 @@ public final class GameClient {
             JSONObject message = new JSONObject();
             message.put(PvpProtocol.FIELD_TYPE, PvpProtocol.TYPE_JOIN);
             message.put(PvpProtocol.FIELD_NAME, playerName);
+            message.put(PvpProtocol.FIELD_DIFFICULTY, difficulty);
             send(message);
         } catch (JSONException e) {
             Log.e(TAG, "构造 JOIN 消息失败", e);
@@ -315,17 +323,17 @@ public final class GameClient {
         }
     }
 
-    private void notifyWaiting() {
+    private void notifyWaiting(String difficulty) {
         Listener current = listener;
         if (current != null) {
-            mainHandler.post(current::onWaiting);
+            mainHandler.post(() -> current.onWaiting(difficulty));
         }
     }
 
-    private void notifyStart(int player, String opponent) {
+    private void notifyStart(int player, String opponent, String difficulty) {
         Listener current = listener;
         if (current != null) {
-            mainHandler.post(() -> current.onStart(player, opponent));
+            mainHandler.post(() -> current.onStart(player, opponent, difficulty));
         }
     }
 

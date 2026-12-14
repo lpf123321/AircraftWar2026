@@ -2,8 +2,10 @@ package edu.hitsz;
 
 import android.os.Bundle;
 import android.view.View;
+import android.widget.AdapterView;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -12,6 +14,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import java.util.List;
+import java.util.Objects;
 
 import edu.hitsz.cloud.CloudRankAdapter;
 import edu.hitsz.cloud.CloudRecord;
@@ -21,7 +24,8 @@ import edu.hitsz.network.NetworkConfig;
 /**
  * 云排行榜页面。
  *
- * <p>通过 HTTP 从服务端拉取榜单，展示玩家名、难度、分数和上传时间。</p>
+ * <p>支持按难度筛选：全部 / 简单 / 中等 / 困难。
+ * 切换筛选器后重新请求服务端。</p>
  */
 public class CloudRankActivity extends AppCompatActivity {
 
@@ -30,6 +34,11 @@ public class CloudRankActivity extends AppCompatActivity {
     private ProgressBar progress;
     private TextView status;
     private TextView refreshButton;
+    private Spinner spinnerDifficulty;
+
+    private String currentDifficulty;
+    private int requestSequence;
+    private boolean loading;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,28 +64,69 @@ public class CloudRankActivity extends AppCompatActivity {
         progress = findViewById(R.id.cloudProgress);
         status = findViewById(R.id.tvCloudStatus);
         refreshButton = findViewById(R.id.btnCloudRefresh);
+        spinnerDifficulty = findViewById(R.id.spinnerCloudDifficulty);
 
         adapter = new CloudRankAdapter(this);
         listView.setAdapter(adapter);
 
         client = new CloudRankClient(this);
-        refreshButton.setOnClickListener(v -> fetch());
+        refreshButton.setOnClickListener(v -> fetch(selectedDifficulty()));
         findViewById(R.id.btnCloudBack).setOnClickListener(v -> finish());
 
-        fetch();
+        spinnerDifficulty.setSelection(0, false);
+        spinnerDifficulty.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view,
+                                       int position, long id) {
+                fetch(difficultyForPosition(position));
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+                // 不需要处理
+            }
+        });
+
+        fetch(null);
     }
 
-    private void fetch() {
+    private String selectedDifficulty() {
+        return difficultyForPosition(spinnerDifficulty.getSelectedItemPosition());
+    }
+
+    private static String difficultyForPosition(int position) {
+        switch (position) {
+            case 1:
+                return "EASY";
+            case 2:
+                return "NORMAL";
+            case 3:
+                return "HARD";
+            default:
+                return null;
+        }
+    }
+
+    private void fetch(String difficulty) {
+        if (loading && Objects.equals(difficulty, currentDifficulty)) {
+            return;
+        }
+
+        final int sequence = ++requestSequence;
+        currentDifficulty = difficulty;
+        loading = true;
+
         progress.setVisibility(View.VISIBLE);
         status.setText(R.string.cloud_loading);
         refreshButton.setEnabled(false);
 
-        client.fetch(null, new CloudRankClient.FetchCallback() {
+        client.fetch(difficulty, new CloudRankClient.FetchCallback() {
             @Override
             public void onSuccess(List<CloudRecord> records) {
-                if (isFinishing() || isDestroyed()) {
+                if (sequence != requestSequence || isFinishing() || isDestroyed()) {
                     return;
                 }
+                loading = false;
                 adapter.setData(records);
                 progress.setVisibility(View.GONE);
                 refreshButton.setEnabled(true);
@@ -85,9 +135,10 @@ public class CloudRankActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(String message) {
-                if (isFinishing() || isDestroyed()) {
+                if (sequence != requestSequence || isFinishing() || isDestroyed()) {
                     return;
                 }
+                loading = false;
                 progress.setVisibility(View.GONE);
                 refreshButton.setEnabled(true);
                 status.setText(getString(R.string.cloud_load_failure, message));

@@ -19,10 +19,17 @@
     <string name="pvp_port_label">端口</string>
     <string name="pvp_name_label">玩家名</string>
     <string name="pvp_name_hint">玩家</string>
+    <string name="pvp_difficulty_label">对战难度</string>
+    <string-array name="pvp_difficulty_options">
+        <item>@string/menu_easy</item>
+        <item>@string/menu_normal</item>
+        <item>@string/menu_hard</item>
+    </string-array>
     <string name="pvp_connect">连接并匹配</string>
     <string name="pvp_connecting">连接中…</string>
     <string name="pvp_connected">已连接，正在加入…</string>
     <string name="pvp_waiting">等待对手加入…</string>
+    <string name="pvp_waiting_difficulty">等待对手加入…（%1$s）</string>
     <string name="pvp_matched">匹配成功！对手：%1$s</string>
     <string name="pvp_matched_short">已匹配</string>
     <string name="pvp_opponent_dead">对方已阵亡，得分 %1$d</string>
@@ -60,7 +67,15 @@
 
     <string name="cloud_title">云排行榜</string>
     <string name="cloud_subtitle">服务器：%1$s</string>
+    <string name="cloud_filter_label">难度筛选</string>
+    <string name="cloud_filter_all">全部</string>
     <string name="cloud_col_difficulty">难度</string>
+    <string-array name="cloud_difficulty_options">
+        <item>@string/cloud_filter_all</item>
+        <item>@string/menu_easy</item>
+        <item>@string/menu_normal</item>
+        <item>@string/menu_hard</item>
+    </string-array>
     <string name="cloud_empty">暂无云端记录</string>
     <string name="cloud_empty_hint">完成联机对战后会自动上传成绩</string>
     <string name="cloud_refresh">刷新</string>
