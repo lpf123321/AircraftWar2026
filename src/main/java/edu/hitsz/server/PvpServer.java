@@ -18,9 +18,20 @@ public final class PvpServer {
     public static final int DEFAULT_PORT = 8888;
 
     private final int port;
+
+    /**
+     * 当前在线连接。accept 线程添加，客户端读线程移除，stop 线程遍历关闭，
+     * 因此必须使用并发集合。
+     */
     private final Set<ClientSession> sessions = ConcurrentHashMap.newKeySet();
+
+    /** 配对和房间状态的业务入口，所有客户端共享同一个实例。 */
     private final MatchManager matchManager = new MatchManager();
+
+    /** 防止 start/stop 重复执行。 */
     private final AtomicBoolean running = new AtomicBoolean(false);
+
+    /** volatile 保证 stop() 关闭 serverSocket 时 accept 线程能看到最新引用。 */
     private volatile ServerSocket serverSocket;
 
     public PvpServer(int port) {
@@ -36,6 +47,7 @@ public final class PvpServer {
         }
 
         ServerSocket socket = new ServerSocket();
+        // 允许服务端重启时复用同一个端口，减少 TIME_WAIT 影响。
         socket.setReuseAddress(true);
         socket.bind(new InetSocketAddress(port));
         serverSocket = socket;
@@ -43,7 +55,9 @@ public final class PvpServer {
         System.out.println("[server] AircraftWar PvP server listening on 0.0.0.0:" + port);
         try {
             while (running.get()) {
+                // accept 会阻塞等待新连接；每个连接交给自己的线程读取。
                 Socket client = socket.accept();
+                // 联机报文很小，关闭 Nagle 可以降低小包延迟。
                 client.setTcpNoDelay(true);
                 ClientSession session = new ClientSession(client, this, matchManager);
                 sessions.add(session);
@@ -52,6 +66,7 @@ public final class PvpServer {
                         + " (online=" + sessions.size() + ")");
             }
         } catch (IOException e) {
+            // stop() 会主动关闭 ServerSocket，此时 accept 抛异常属于正常退出。
             if (running.get()) {
                 throw e;
             }

@@ -11,6 +11,8 @@ $ErrorLogFile = Join-Path $ServerDir 'server-console.err.log'
 $script:StartedByScript = $false
 $script:ServerJob = $null
 
+# 通过 HTTP 健康检查判断服务端是否已就绪。
+# 使用 cloud 的 GET 接口，因为它比 PvP 端口更容易返回明确状态码。
 function Test-Server {
     try {
         $response = Invoke-WebRequest -Uri "$BaseUrl`?limit=1" -UseBasicParsing -TimeoutSec 2
@@ -20,6 +22,9 @@ function Test-Server {
     }
 }
 
+# 如果服务端未运行，则用后台 Job 启动 Gradle。
+# 使用 Start-Job 而不是 Start-Process，避免 Windows PowerShell
+# 在复制环境变量（no_proxy/NO_PROXY）时抛出重复键异常。
 function Start-Server {
     if (Test-Server) {
         Write-Host '服务端已经在运行。' -ForegroundColor Green
@@ -54,6 +59,8 @@ function Start-Server {
     throw 'server start timeout'
 }
 
+# 停止服务端：优先按 8888/8080 的监听进程结束 Java，
+# 再清理启动 Job，避免只停 Gradle 而留下 Java 子进程。
 function Stop-Server {
     $stopped = $false
     foreach ($port in @(8888, 8080)) {
@@ -79,6 +86,8 @@ function Stop-Server {
     }
 }
 
+# 将用户输入的 easy/normal/hard/中文 转成协议中的难度值。
+# INVALID 表示输入了无法识别的难度。
 function Normalize-Difficulty([string]$value) {
     if ([string]::IsNullOrWhiteSpace($value)) {
         return $null
@@ -96,6 +105,7 @@ function Normalize-Difficulty([string]$value) {
     }
 }
 
+# 查询并格式化榜单，id 是删除操作需要的数据库主键。
 function Show-Ranks([string]$difficulty) {
     $uri = "$BaseUrl`?limit=100"
     if ($difficulty) {
@@ -119,6 +129,7 @@ function Show-Ranks([string]$difficulty) {
         Write-Host
 }
 
+# 清空全部或指定难度；操作不可撤销，因此先要求输入 y 确认。
 function Clear-Ranks([string]$difficulty) {
     $scope = if ($difficulty) { $difficulty } else { '全部难度' }
     $answer = Read-Host "确认清空 $scope 的云排行榜记录？输入 y 确认"
@@ -135,6 +146,7 @@ function Clear-Ranks([string]$difficulty) {
     Write-Host "已删除 $($result.deleted) 条记录。" -ForegroundColor Green
 }
 
+# 按数据库主键删除单条记录；先校验 id 是正整数。
 function Delete-Rank([string]$idText) {
     $id = 0L
     if (-not [long]::TryParse($idText, [ref]$id) -or $id -le 0) {

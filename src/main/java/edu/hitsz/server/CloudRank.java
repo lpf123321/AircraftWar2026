@@ -2,6 +2,9 @@ package edu.hitsz.server;
 
 /**
  * 云排行榜的一条记录。
+ *
+ * <p>id 来自 SQLite 的 _id；查询时返回给客户端和管理脚本，
+ * 管理脚本可以据此精确删除某一条记录。</p>
  */
 public final class CloudRank {
 

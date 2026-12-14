@@ -23,13 +23,19 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 云排行榜 HTTP 服务。
+ * 云排行榜 HTTP 服务，默认监听 8080。
  *
- * <p>接口：</p>
+ * <p>接口一览：</p>
  * <ul>
- *     <li>POST /api/ranks：上传一条成绩</li>
- *     <li>GET  /api/ranks?difficulty=HARD&amp;limit=20：查询榜单</li>
+ *     <li>POST /api/ranks：上传一条成绩；</li>
+ *     <li>GET /api/ranks?difficulty=HARD&amp;limit=20：查询榜单；</li>
+ *     <li>DELETE /api/ranks：清空全部；</li>
+ *     <li>DELETE /api/ranks?difficulty=HARD：按难度清空；</li>
+ *     <li>DELETE /api/ranks/{id}：按主键删除一条。</li>
  * </ul>
+ *
+ * <p>HTTP 请求由固定大小线程池处理，数据库操作在请求线程中完成。
+ * 每个请求都使用独立的 JDBC 连接，避免共享连接带来的线程安全问题。</p>
  */
 public final class CloudRankHttpServer {
 
@@ -42,6 +48,7 @@ public final class CloudRankHttpServer {
     private final HttpServer server;
     private final CloudRankDao dao;
     private final Gson gson = new Gson();
+    /** HTTP 请求并发处理线程；避免一个慢请求阻塞其他请求。 */
     private final ExecutorService executor = Executors.newFixedThreadPool(4);
 
     public CloudRankHttpServer(int port, String databaseFile)
@@ -65,6 +72,10 @@ public final class CloudRankHttpServer {
 
     private final class RankHandler implements HttpHandler {
 
+        /**
+         * 根据 HTTP 方法分流：POST 入库、GET 查询、DELETE 清理。
+         * 所有异常统一转成 JSON 错误响应，避免客户端收到 HTML 错误页。
+         */
         @Override
         public void handle(HttpExchange exchange) throws IOException {
             try {
@@ -86,6 +97,11 @@ public final class CloudRankHttpServer {
             }
         }
 
+        /**
+         * 处理成绩上传。
+         * 客户端只提供 name/score/difficulty，time 一律由服务端生成，
+         * 避免客户端伪造时间或不同设备时间不一致。
+         */
         private void handlePost(HttpExchange exchange) throws IOException {
             String body;
             try (InputStream input = exchange.getRequestBody()) {
@@ -135,6 +151,10 @@ public final class CloudRankHttpServer {
             replyJson(exchange, 200, "{\"code\":0}");
         }
 
+        /**
+         * 查询云榜单。
+         * 难度和条数都在服务端校验并限制，排序由 SQL 的 ORDER BY score DESC 完成。
+         */
         private void handleGet(HttpExchange exchange) throws IOException {
             Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
             String difficulty = query.get("difficulty");
@@ -167,6 +187,13 @@ public final class CloudRankHttpServer {
             }
         }
 
+        /**
+         * 管理接口：
+         * <ul>
+         *     <li>/api/ranks：按可选 difficulty 清空；</li>
+         *     <li>/api/ranks/{id}：按主键删除单条。</li>
+         * </ul>
+         */
         private void handleDelete(HttpExchange exchange) throws IOException {
             String path = exchange.getRequestURI().getPath();
             String prefix = "/api/ranks";

@@ -12,7 +12,9 @@ import java.util.List;
 /**
  * 云排行榜的服务端 SQLite 数据访问对象。
  *
- * <p>数据库文件默认位于服务端工作目录下的 {@code cloud_rank.db}。</p>
+ * <p>数据库默认位于服务端工作目录的 {@code cloud_rank.db}。
+ * 每次操作都新建连接并在 try-with-resources 中关闭，
+ * 避免多个 HTTP 线程共享同一个 Connection。</p>
  */
 final class CloudRankDao {
 
@@ -20,6 +22,10 @@ final class CloudRankDao {
 
     private final String url;
 
+    /**
+     * 打开/创建数据库并确保表存在。
+     * 服务端第一次启动时表不存在，CREATE TABLE IF NOT EXISTS 会自动建表。
+     */
     CloudRankDao(String databaseFile) throws SQLException {
         this.url = "jdbc:sqlite:" + databaseFile;
         init();
@@ -51,6 +57,10 @@ final class CloudRankDao {
         }
     }
 
+    /**
+     * 查询榜单：难度可选，分数从高到低，最多返回 limit 条。
+     * 返回对象包含数据库主键 id，管理脚本可以按 id 删除。
+     */
     List<CloudRank> query(String difficulty, int limit) throws SQLException {
         String sql;
         if (difficulty == null || difficulty.isEmpty()) {
@@ -84,6 +94,9 @@ final class CloudRankDao {
         return result;
     }
 
+    /**
+     * 清空全部或指定难度的记录，返回实际删除条数。
+     */
     int clear(String difficulty) throws SQLException {
         String sql;
         if (difficulty == null || difficulty.isEmpty()) {
@@ -100,6 +113,9 @@ final class CloudRankDao {
         }
     }
 
+    /**
+     * 按 SQLite 主键删除单条记录，返回实际删除条数（0 或 1）。
+     */
     int deleteById(long id) throws SQLException {
         String sql = "DELETE FROM " + TABLE + " WHERE _id = ?";
         try (Connection connection = open();

@@ -14,15 +14,34 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 一个已连接的客户端。按行读取 JSON 消息，并按行写回 JSON 消息。
- * 所有写操作都加锁，后续对局广播可以从多个线程安全发送。
+ * 一个已连接的客户端，是服务端的“网络层”。
+ *
+ * <p>每个客户端对应一个实例和一个读线程：</p>
+ * <pre>
+ * 读线程：BufferedReader.readLine()
+ *         → 一行一个 JSON
+ *         → 按 type 分发给 MatchManager
+ *
+ * 任意线程：send() → synchronized → PrintWriter.println()
+ *          → 一行一个 JSON 发给客户端
+ * </pre>
+ *
+ * <p>TCP 是字节流，没有消息边界，因此协议规定必须用换行符分帧。</p>
  */
 final class ClientSession implements Runnable {
 
     private final Socket socket;
+
+    /** 回到 PvpServer，用于断线时从在线集合移除自己。 */
     private final PvpServer server;
+
+    /** 业务处理入口；本类不直接维护房间和分数。 */
     private final MatchManager matchManager;
+
+    /** 保证 close() 只真正执行一次。 */
     private final AtomicBoolean closed = new AtomicBoolean(false);
+
+    /** 同一客户端的写操作必须串行，避免两个线程的 JSON 行交错。 */
     private final Object writeLock = new Object();
 
     private BufferedReader reader;
@@ -35,6 +54,10 @@ final class ClientSession implements Runnable {
         this.matchManager = matchManager;
     }
 
+    /**
+     * 建立字符流，发送握手消息，然后启动读线程。
+     * 注意：start() 本身由 accept 线程调用，不能在这里阻塞读数据。
+     */
     void start() {
         try {
             reader = new BufferedReader(new InputStreamReader(
@@ -48,6 +71,7 @@ final class ClientSession implements Runnable {
             return;
         }
 
+        // 先告诉客户端协议已就绪；客户端收到后再发 JOIN。
         JsonObject connected = new JsonObject();
         connected.addProperty(Protocol.FIELD_TYPE, Protocol.TYPE_CONNECTED);
         connected.addProperty(Protocol.FIELD_VERSION, Protocol.VERSION);
@@ -55,16 +79,22 @@ final class ClientSession implements Runnable {
         send(connected);
 
         thread = new Thread(this, "client-" + socket.getRemoteSocketAddress());
+        // 守护线程：JVM 退出时不需要等待所有客户端线程。
         thread.setDaemon(true);
         thread.start();
     }
 
+    /**
+     * 读线程主循环：阻塞读一行，解析一条消息。
+     * readLine() 返回 null 表示对端正常关闭连接。
+     */
     @Override
     public void run() {
         try {
             String line;
             while (!closed.get() && (line = reader.readLine()) != null) {
                 String trimmed = line.trim();
+                // 某些客户端（例如 Windows PowerShell）第一行可能带 UTF-8 BOM。
                 if (trimmed.startsWith("\uFEFF")) {
                     trimmed = trimmed.substring(1);
                 }
@@ -79,11 +109,16 @@ final class ClientSession implements Runnable {
                         + ": " + e.getMessage());
             }
         } finally {
+            // 无论正常断开还是异常，都要关闭 Socket 并清理匹配状态。
             close();
             server.remove(this);
         }
     }
 
+    /**
+     * 解析一行 JSON，并根据 type 交给对应业务处理。
+     * 本类只做协议分发，不修改分数、房间等业务状态。
+     */
     private void handleMessage(String line) {
         JsonObject message;
         try {
@@ -155,6 +190,10 @@ final class ClientSession implements Runnable {
         }
     }
 
+    /**
+     * 线程安全地发送一条 JSON 消息。
+     * 加锁是必要的：例如房间广播和错误回复可能同时发生。
+     */
     void send(JsonObject message) {
         if (closed.get()) {
             return;

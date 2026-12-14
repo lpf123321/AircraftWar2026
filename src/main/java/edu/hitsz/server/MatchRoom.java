@@ -14,12 +14,16 @@ final class MatchRoom {
     private final ClientSession player2;
     private final String name1;
     private final String name2;
+    /** 本局统一难度；服务端只会把同难度玩家放进同一房间。 */
     private final String difficulty;
 
+    /** 当前分数，只有收到对应玩家新的 SCORE 才会变化。 */
     private int score1;
     private int score2;
+    /** 玩家是否已死亡；死亡后忽略后续 SCORE。 */
     private boolean dead1;
     private boolean dead2;
+    /** 防止 RESULT 重复发送。 */
     private boolean finished;
 
     MatchRoom(ClientSession player1, String name1,

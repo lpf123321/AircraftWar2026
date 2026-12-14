@@ -17,7 +17,10 @@ final class MatchManager {
 
     private final Object lock = new Object();
 
-    /** 按难度分组的等待队列。 */
+    /**
+     * 按难度分组的等待队列。
+     * 例如 EASY 队列只放选了简单的玩家，避免不同难度被错误配对。
+     */
     private final Map<String, Deque<ClientSession>> waitingByDifficulty = new HashMap<>();
     private final Set<ClientSession> waitingSet = new HashSet<>();
 
@@ -25,11 +28,14 @@ final class MatchManager {
     private final Map<ClientSession, String> names = new HashMap<>();
     private final Map<ClientSession, String> difficulties = new HashMap<>();
 
-    /** 每个客户端当前所在的房间。 */
+    /** 每个客户端当前所在的房间；不在对局中的客户端不在此表。 */
     private final Map<ClientSession, MatchRoom> rooms = new HashMap<>();
 
     /**
      * 处理 JOIN：进入对应难度的等待队列，同难度凑齐两人后创建房间。
+     *
+     * <p>状态修改在 lock 内完成；房间的 START 发送放在锁外，
+     * 防止某个客户端网络慢时阻塞其他玩家匹配。</p>
      */
     void onJoin(ClientSession session, String rawName, String rawDifficulty) {
         String name = normalizeName(rawName);
@@ -60,6 +66,7 @@ final class MatchManager {
             waitingSet.remove(opponent);
             String opponentName = names.getOrDefault(opponent, "玩家");
 
+            // 两个客户端都已经拿到同一个 difficulty，创建房间时一并保存。
             roomToStart = new MatchRoom(
                     opponent, opponentName, session, name, difficulty);
             rooms.put(opponent, roomToStart);
