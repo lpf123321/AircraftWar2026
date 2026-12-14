@@ -38,6 +38,7 @@ public final class Protocol {
     public static final String FIELD_OPPONENT = "opponent";
     public static final String FIELD_NAME = "name";
     public static final String FIELD_SCORE = "score";
+    public static final String FIELD_DIFFICULTY = "difficulty";
     public static final String FIELD_WINNER = "winner";
     public static final String FIELD_MY_SCORE = "myScore";
     public static final String FIELD_OPPONENT_SCORE = "opponentScore";

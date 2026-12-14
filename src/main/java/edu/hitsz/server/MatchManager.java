@@ -10,28 +10,30 @@ import java.util.Set;
 /**
  * 管理等待队列和当前进行中的对局。
  *
- * <p>所有对局状态都通过本类的锁保护；网络发送放在锁外执行，
- * 避免某个客户端写阻塞时影响其他玩家。</p>
+ * <p>不同难度分别排队，只有相同难度的两名玩家才会配对。
+ * 所有对局状态都通过本类的锁保护；网络发送放在锁外执行。</p>
  */
 final class MatchManager {
 
     private final Object lock = new Object();
 
-    /** 等待匹配的客户端，按进入顺序配对。 */
-    private final Deque<ClientSession> waiting = new ArrayDeque<>();
+    /** 按难度分组的等待队列。 */
+    private final Map<String, Deque<ClientSession>> waitingByDifficulty = new HashMap<>();
     private final Set<ClientSession> waitingSet = new HashSet<>();
 
-    /** 客户端名称，JOIN 时记录。 */
+    /** 客户端名称和选择的难度，JOIN 时记录。 */
     private final Map<ClientSession, String> names = new HashMap<>();
+    private final Map<ClientSession, String> difficulties = new HashMap<>();
 
     /** 每个客户端当前所在的房间。 */
     private final Map<ClientSession, MatchRoom> rooms = new HashMap<>();
 
     /**
-     * 处理 JOIN：第一个人进入等待队列，第二个人到达时创建房间。
+     * 处理 JOIN：进入对应难度的等待队列，同难度凑齐两人后创建房间。
      */
-    void onJoin(ClientSession session, String rawName) {
+    void onJoin(ClientSession session, String rawName, String rawDifficulty) {
         String name = normalizeName(rawName);
+        String difficulty = normalizeDifficulty(rawDifficulty);
         MatchRoom roomToStart = null;
 
         synchronized (lock) {
@@ -41,11 +43,16 @@ final class MatchManager {
             }
 
             names.put(session, name);
+            difficulties.put(session, difficulty);
 
+            Deque<ClientSession> waiting = waitingByDifficulty.computeIfAbsent(
+                    difficulty, key -> new ArrayDeque<>());
             if (waiting.isEmpty()) {
                 waiting.addLast(session);
                 waitingSet.add(session);
-                session.send(message(Protocol.TYPE_WAITING));
+                com.google.gson.JsonObject waitingMessage = message(Protocol.TYPE_WAITING);
+                waitingMessage.addProperty(Protocol.FIELD_DIFFICULTY, difficulty);
+                session.send(waitingMessage);
                 return;
             }
 
@@ -53,7 +60,8 @@ final class MatchManager {
             waitingSet.remove(opponent);
             String opponentName = names.getOrDefault(opponent, "玩家");
 
-            roomToStart = new MatchRoom(opponent, opponentName, session, name);
+            roomToStart = new MatchRoom(
+                    opponent, opponentName, session, name, difficulty);
             rooms.put(opponent, roomToStart);
             rooms.put(session, roomToStart);
         }
@@ -93,10 +101,8 @@ final class MatchManager {
         boolean finished = room.markDead(session, score);
         if (finished) {
             synchronized (lock) {
-                rooms.remove(room.player1());
-                rooms.remove(room.player2());
-                names.remove(room.player1());
-                names.remove(room.player2());
+                removeFromRoom(room.player1());
+                removeFromRoom(room.player2());
             }
         }
     }
@@ -107,14 +113,23 @@ final class MatchManager {
     void onLeave(ClientSession session) {
         MatchRoom room;
         synchronized (lock) {
+            String difficulty = difficulties.remove(session);
             names.remove(session);
+
             if (waitingSet.remove(session)) {
-                waiting.remove(session);
+                Deque<ClientSession> waiting = waitingByDifficulty.get(difficulty);
+                if (waiting != null) {
+                    waiting.remove(session);
+                    if (waiting.isEmpty()) {
+                        waitingByDifficulty.remove(difficulty);
+                    }
+                }
                 return;
             }
+
             room = rooms.remove(session);
             if (room != null) {
-                rooms.remove(room.other(session));
+                removeFromRoom(room.other(session));
             }
         }
 
@@ -135,11 +150,21 @@ final class MatchManager {
      */
     void shutdown() {
         synchronized (lock) {
-            waiting.clear();
+            waitingByDifficulty.clear();
             waitingSet.clear();
             names.clear();
+            difficulties.clear();
             rooms.clear();
         }
+    }
+
+    private void removeFromRoom(ClientSession session) {
+        if (session == null) {
+            return;
+        }
+        rooms.remove(session);
+        names.remove(session);
+        difficulties.remove(session);
     }
 
     private static String normalizeName(String rawName) {
@@ -151,6 +176,19 @@ final class MatchManager {
             return "玩家";
         }
         return name.length() > 12 ? name.substring(0, 12) : name;
+    }
+
+    private static String normalizeDifficulty(String rawDifficulty) {
+        if (rawDifficulty == null) {
+            return "NORMAL";
+        }
+        String difficulty = rawDifficulty.trim().toUpperCase();
+        if ("EASY".equals(difficulty)
+                || "NORMAL".equals(difficulty)
+                || "HARD".equals(difficulty)) {
+            return difficulty;
+        }
+        return "NORMAL";
     }
 
     private static com.google.gson.JsonObject message(String type) {

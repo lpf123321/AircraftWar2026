@@ -108,7 +108,9 @@ final class ClientSession implements Runnable {
             pong.addProperty(Protocol.FIELD_TYPE, Protocol.TYPE_PONG);
             send(pong);
         } else if (Protocol.TYPE_JOIN.equals(type)) {
-            matchManager.onJoin(this, readString(message, Protocol.FIELD_NAME));
+            matchManager.onJoin(this,
+                    readString(message, Protocol.FIELD_NAME),
+                    readString(message, Protocol.FIELD_DIFFICULTY));
         } else if (Protocol.TYPE_SCORE.equals(type)) {
             Integer score = readScore(message);
             if (score == null) {

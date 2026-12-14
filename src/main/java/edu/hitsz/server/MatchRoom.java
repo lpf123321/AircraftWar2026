@@ -14,6 +14,7 @@ final class MatchRoom {
     private final ClientSession player2;
     private final String name1;
     private final String name2;
+    private final String difficulty;
 
     private int score1;
     private int score2;
@@ -22,11 +23,12 @@ final class MatchRoom {
     private boolean finished;
 
     MatchRoom(ClientSession player1, String name1,
-              ClientSession player2, String name2) {
+              ClientSession player2, String name2, String difficulty) {
         this.player1 = player1;
         this.name1 = name1;
         this.player2 = player2;
         this.name2 = name2;
+        this.difficulty = difficulty;
     }
 
     /**
@@ -137,6 +139,7 @@ final class MatchRoom {
         JsonObject message = message(Protocol.TYPE_START);
         message.addProperty(Protocol.FIELD_PLAYER, player);
         message.addProperty(Protocol.FIELD_OPPONENT, opponentName);
+        message.addProperty(Protocol.FIELD_DIFFICULTY, difficulty);
         target.send(message);
     }
 

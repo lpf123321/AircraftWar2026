@@ -39,7 +39,7 @@ These messages are reserved for step 2 (matching and score relay).
 ### Client -> server
 
 ```json
-{"type":"JOIN","name":"玩家A"}
+{"type":"JOIN","name":"玩家A","difficulty":"EASY"}
 {"type":"SCORE","score":120}
 {"type":"DEAD","score":340}
 {"type":"LEAVE"}
@@ -49,7 +49,7 @@ These messages are reserved for step 2 (matching and score relay).
 
 ```json
 {"type":"WAITING"}
-{"type":"START","player":1,"opponent":"玩家B"}
+{"type":"START","player":1,"opponent":"玩家B","difficulty":"EASY"}
 {"type":"SCORE","player":1,"score":120}
 {"type":"OPPONENT_DEAD","score":340}
 {"type":"RESULT","winner":1,"myScore":340,"opponentScore":280}
@@ -72,8 +72,8 @@ These messages are reserved for step 2 (matching and score relay).
 
 ## 5. Match rules
 
-1. First client enters the waiting queue and receives `WAITING`.
-2. Second client creates a room; both receive `START`.
+1. First client enters the waiting queue for its difficulty and receives `WAITING`.
+2. Second client with the same difficulty creates a room; both receive `START`.
 3. Every `SCORE` is forwarded to the opponent.
 4. `DEAD` records the final score and notifies the opponent.
 5. When both players are dead, the server sends `RESULT` to both.
@@ -89,7 +89,7 @@ Implemented:
 - UTF-8 line-delimited JSON
 - `CONNECTED`, `PING`/`PONG`, `JOIN`
 - Waiting queue and pairing
-- `START` with player index and opponent name
+- `START` with player index, opponent name and difficulty
 - `SCORE` relay
 - `DEAD` / `OPPONENT_DEAD`
 - `RESULT` with winner and final scores
