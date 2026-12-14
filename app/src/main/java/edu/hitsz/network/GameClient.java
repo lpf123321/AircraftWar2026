@@ -21,10 +21,17 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 联机对战 Socket 客户端。
+ * 联机对战 Socket 客户端，负责所有网络 I/O。
  *
- * <p>连接、读、写都在子线程执行；所有回调通过主线程 Handler 抛出。
- * 写线程使用发送队列，避免游戏线程直接阻塞在 Socket 写操作上。</p>
+ * <p>线程模型：</p>
+ * <pre>
+ * 连接线程：new Socket → 建立连接 → 启动读写线程
+ * 读线程  ：readLine → JSON 解析 → 主线程 Handler 回调
+ * 写线程  ：从 outbound 队列取消息 → println 发一行 JSON
+ * 主线程  ：只执行 Listener 回调，不直接做网络操作
+ * </pre>
+ *
+ * <p>sendScore/sendDead 只把字符串放进队列，不会阻塞游戏线程。</p>
  */
 public final class GameClient {
 
@@ -33,6 +40,7 @@ public final class GameClient {
 
     /**
      * 网络事件回调，全部在主线程执行。
+     * Activity 可以放心在这里更新 TextView、弹窗或启动游戏。
      */
     public interface Listener {
         void onConnected();
@@ -55,9 +63,13 @@ public final class GameClient {
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    /** 串行发送队列：游戏线程只入队，真正的 Socket 写由 writer 线程完成。 */
     private final LinkedBlockingQueue<String> outbound = new LinkedBlockingQueue<>();
+    /** 防止重复 connect。 */
     private final AtomicBoolean started = new AtomicBoolean(false);
+    /** 连接、线程和 Socket 的关闭标志。 */
     private final AtomicBoolean closed = new AtomicBoolean(false);
+    /** 保证 CONNECTED/断开回调只通知一次。 */
     private final AtomicBoolean connectedNotified = new AtomicBoolean(false);
     private final AtomicBoolean disconnectedNotified = new AtomicBoolean(false);
 
@@ -66,15 +78,18 @@ public final class GameClient {
     private volatile BufferedReader reader;
     private volatile PrintWriter writer;
 
+    /** 三个后台线程：建连、读消息、写消息。 */
     private Thread connectThread;
     private Thread readerThread;
     private Thread writerThread;
 
+    /** JOIN 时使用的名字和难度。 */
     private String playerName = NetworkConfig.DEFAULT_NAME;
     private String difficulty = NetworkConfig.DEFAULT_DIFFICULTY;
 
     /**
-     * 连接服务器。连接成功后等待服务端 CONNECTED，再自动发送 JOIN。
+     * 建立连接并等待服务端 CONNECTED 后自动发送 JOIN。
+     * host/port/name/difficulty 会保存到本对象，JOIN 时一起发送。
      */
     public void connect(String host, int port, String name,
                         String difficulty, Listener listener) {
@@ -94,6 +109,10 @@ public final class GameClient {
         connectThread.start();
     }
 
+    /**
+     * 连接线程：建连成功后启动读写线程。
+     * 注意不能在这之后主动 join，否则会阻塞网络回调。
+     */
     private void connectInternal(String host, int port) {
         Socket newSocket = null;
         try {
@@ -127,6 +146,10 @@ public final class GameClient {
         }
     }
 
+    /**
+     * 读线程：阻塞 readLine，一行就是一条完整 JSON。
+     * 收到 CONNECTED 后才发送 JOIN，确保协议握手已经完成。
+     */
     private void readLoop() {
         try {
             String line;
@@ -147,6 +170,10 @@ public final class GameClient {
         }
     }
 
+    /**
+     * 写线程：从队列取一行 JSON 并发送。
+     * 队列为空时最多等待 500ms，以便及时响应 close()。
+     */
     private void writeLoop() {
         while (!closed.get()) {
             String line;

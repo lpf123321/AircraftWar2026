@@ -26,8 +26,13 @@ import edu.hitsz.cloud.CloudRecord;
 /**
  * 云排行榜 HTTP 客户端。
  *
- * <p>GET 查询榜单，POST 上传成绩；网络请求在子线程执行，
- * 回调统一切回主线程。</p>
+ * <p>每个请求都新建一个后台线程：</p>
+ * <pre>
+ * GET  /api/ranks → JSONArray → List&lt;CloudRecord&gt; → 主线程回调
+ * POST /api/ranks → 上传 name/score/difficulty → 主线程回调
+ * </pre>
+ *
+ * <p>使用 HttpURLConnection 是为了不额外引入网络库；回调统一切回主线程。</p>
  */
 public final class CloudRankClient {
 
@@ -60,6 +65,10 @@ public final class CloudRankClient {
 
     /**
      * 查询云榜单。difficulty 为空表示查询全部难度。
+     */
+    /**
+     * 查询云榜单；difficulty 为 null 表示全部难度。
+     * 网络请求在后台线程执行，回调在主线程执行。
      */
     public void fetch(String difficulty, FetchCallback callback) {
         new Thread(() -> fetchInternal(difficulty, callback), "cloud-fetch").start();
@@ -107,6 +116,9 @@ public final class CloudRankClient {
 
     /**
      * 上传一条成绩。
+     */
+    /**
+     * 上传一条成绩；time 由服务端生成，客户端只发送名字、分数、难度。
      */
     public void upload(String name, int score, String difficulty, UploadCallback callback) {
         new Thread(() -> uploadInternal(name, score, difficulty, callback),

@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 /**
  * 排行榜 SQLite 数据库帮助类。
+ * 管理数据库创建、版本升级、连接
  *
  * <p>数据库文件位于应用沙箱：
  * {@code data/data/edu.hitsz/databases/rank.db}。</p>
@@ -25,7 +26,16 @@ public class RankDbHelper extends SQLiteOpenHelper {
     public RankDbHelper(Context context) {
         super(context.getApplicationContext(), DB_NAME, null, DB_VERSION);
     }
-
+    /** 实际表结构：
+     * <p>
+   * CREATE TABLE rank (
+   *    _id INTEGER PRIMARY KEY, //SQLite 主键，唯一标识一条记录
+//   *    name TEXT,               //玩家名
+//   *    score INTEGER,           //分数
+   *    time TEXT,               //记录时间
+   *    difficulty TEXT          //难度
+   *); </p>
+   */
     @Override
     public void onCreate(SQLiteDatabase db) {
         String sql = "CREATE TABLE " + TABLE_NAME + " ("
@@ -36,7 +46,6 @@ public class RankDbHelper extends SQLiteOpenHelper {
                 + COLUMN_DIFFICULTY + " TEXT)";
         db.execSQL(sql);
     }
-
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {

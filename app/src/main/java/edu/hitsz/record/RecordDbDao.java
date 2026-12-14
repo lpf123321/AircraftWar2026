@@ -23,12 +23,14 @@ public class RecordDbDao implements RecordDao {
         this(context, "NORMAL");
     }
 
+    /**创建{@link RankDbHelper}; 保存当前排行榜的难度*/
     public RecordDbDao(Context context, String difficulty) {
         this.dbHelper = new RankDbHelper(context);
         this.difficulty = (difficulty == null || difficulty.isEmpty())
                 ? "NORMAL" : difficulty;
     }
 
+    /**实现数据库查询功能*/
     @Override
     public List<Record> getAllRecords() {
         List<Record> records = new ArrayList<>();
@@ -68,6 +70,7 @@ public class RecordDbDao implements RecordDao {
         return records;
     }
 
+    /**实现新增数据库中的记录功能*/
     @Override
     public void doAdd(Record record) {
         ContentValues values = new ContentValues();
@@ -79,6 +82,7 @@ public class RecordDbDao implements RecordDao {
                 .insert(RankDbHelper.TABLE_NAME, null, values);
     }
 
+    /**实现删除数据库中的记录功能*/
     @Override
     public void doDelete(Record record) {
         if (record == null) {

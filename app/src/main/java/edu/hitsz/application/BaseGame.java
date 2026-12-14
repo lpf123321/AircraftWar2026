@@ -58,6 +58,9 @@ import edu.hitsz.strategy.StraightShootStrategy;
  * <p>游戏内部统一使用 {@link GameConfig} 的 512×768 逻辑坐标，
  * 绘制时通过 Canvas 缩放适配真实屏幕；触摸坐标反向换算到逻辑坐标。
  * 敌机、子弹、道具都在这里生成、移动、碰撞、计分并绘制。</p>
+ * <p>
+ *     {@link SurfaceView} 有独立的绘制表面，可以在子线程，游戏循环不会阻塞主线程
+ * </p>
  */
 public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Runnable {
 
@@ -135,7 +138,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** Boss 状态与阈值。 */
     private boolean hasBoss;
     private int bossThreshold;
-    private final int bossHp = 500;
+    private final int bossHp = 400;
 
     /** 主线程 Handler，用于接收游戏结束消息。 */
     private volatile Handler gameOverHandler;
@@ -185,7 +188,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             enemyShootCycle = 18;
             mobHp = 30;
             mobSpeedY = 10;
-            bossThreshold = 500;
+            bossThreshold = 300;
         } else if (DIFFICULTY_HARD.equals(difficulty)) {
             enemySpawnCycle = 15;
             heroShootCycle = 8;
@@ -222,7 +225,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     /**
-     * Surface 首次创建：加载图片资源、启动绘制线程。
+     * Surface 首次创建：加载图片资源、初始化音频、启动绘制线程。
      */
     @Override
     public void surfaceCreated(@NonNull SurfaceHolder holder) {
@@ -299,11 +302,11 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             long frameStart = SystemClock.uptimeMillis();
             Canvas canvas = null;
             try {
-                canvas = surfaceHolder.lockCanvas();
+                canvas = surfaceHolder.lockCanvas(); // 拿到Surface的画布
                 if (canvas != null) {
                     synchronized (surfaceHolder) {
-                        updateFrame();
-                        drawFrame(canvas);
+                        updateFrame();     // 更新游戏状态
+                        drawFrame(canvas); // 绘制背景、敌机、子弹、英雄机等
                     }
                 }
             } catch (RuntimeException e) {
@@ -311,7 +314,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             } finally {
                 if (canvas != null) {
                     try {
-                        surfaceHolder.unlockCanvasAndPost(canvas);
+                        surfaceHolder.unlockCanvasAndPost(canvas); // 提交这一帧
                     } catch (RuntimeException e) {
                         Log.e(TAG, "提交画布失败", e);
                     }
@@ -319,7 +322,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             }
 
             long elapsed = SystemClock.uptimeMillis() - frameStart;
-            long sleepTime = FRAME_INTERVAL_MS - elapsed;
+            long sleepTime = FRAME_INTERVAL_MS - elapsed; // 目标 16ms 一帧，约 60fps
             if (sleepTime > 0) {
                 try {
                     Thread.sleep(sleepTime);
@@ -368,7 +371,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
         if (!hasBoss && score >= bossThreshold) {
             hasBoss = true;
-            bossThreshold += 500;
+            bossThreshold += 300;
             enemyAircrafts.add(new BossFactory(bossHp).createEnemy());
             MyMediaPlayer.playBossBgm();
         }
@@ -385,6 +388,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             MySoundPool.playGameOver();
 
             // 子线程不能直接更新 UI：通过主线程 Handler 通知 GameActivity
+            // 检测到英雄机死亡后，把分数和难度放进 Message 的 Bundle，通过主线程 Handler 发回 GameActivity。
             Handler handler = gameOverHandler;
             if (handler != null) {
                 Message message = Message.obtain(handler, MSG_GAME_OVER);
@@ -728,7 +732,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             heroAircraft = HeroAircraft.getInstance(
                     GameConfig.WINDOW_WIDTH / 2,
                     GameConfig.WINDOW_HEIGHT - heroHeight,
-                    0, 0, 100);
+                    0, 0, 200);
         }
 
         if (!heroResetDone) {

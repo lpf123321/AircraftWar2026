@@ -50,7 +50,7 @@ public class ScoreBoardActivity extends AppCompatActivity {
             controller.setAppearanceLightNavigationBars(false);
         }
 
-        setContentView(R.layout.activity_score_board);
+        setContentView(R.layout.activity_score_board); // 加载布局文件
 
         View root = findViewById(R.id.scoreBoardRoot);
         final int baseBottomPadding = root.getPaddingBottom();
@@ -68,6 +68,7 @@ public class ScoreBoardActivity extends AppCompatActivity {
         }
         int score = getIntent().getIntExtra(EXTRA_SCORE, -1);
 
+        // 游戏结束自动保存成绩
         recordDao = new RecordDbDao(getApplicationContext(), difficulty);
         if (savedInstanceState == null && score >= 0) {
             saveGameResult(score);
@@ -77,15 +78,17 @@ public class ScoreBoardActivity extends AppCompatActivity {
         View emptyView = findViewById(R.id.emptyView);
         lvRank.setEmptyView(emptyView);
 
+        // 页面展示：查询数据库，得到List<Record>，最后交给 Adapter
         adapter = new RankAdapter(this, recordDao.getAllRecords(), this::onDeleteRecord);
         lvRank.setAdapter(adapter);
 
+        // 绑定到ListView
         TextView subtitle = findViewById(R.id.scoreboardSubtitle);
         subtitle.setText(getString(R.string.scoreboard_subtitle_with_difficulty,
                 difficultyLabel(difficulty)));
 
         findViewById(R.id.btnAddRecord).setOnClickListener(
-                v -> showAddRecordDialog());
+                v -> showAddRecordDialog()); // 绑定添加按钮
     }
 
     /**

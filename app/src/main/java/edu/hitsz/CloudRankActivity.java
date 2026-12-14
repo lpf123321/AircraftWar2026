@@ -22,10 +22,15 @@ import edu.hitsz.network.CloudRankClient;
 import edu.hitsz.network.NetworkConfig;
 
 /**
- * 云排行榜页面。
+ * 云排行榜页面，支持按难度筛选。
  *
- * <p>支持按难度筛选：全部 / 简单 / 中等 / 困难。
- * 切换筛选器后重新请求服务端。</p>
+ * <p>每次切换 Spinner 都向服务端重新请求：</p>
+ * <pre>
+ * 全部   → /api/ranks
+ * 简单   → /api/ranks?difficulty=EASY
+ * 中等   → /api/ranks?difficulty=NORMAL
+ * 困难   → /api/ranks?difficulty=HARD
+ * </pre>
  */
 public class CloudRankActivity extends AppCompatActivity {
 
@@ -107,6 +112,11 @@ public class CloudRankActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * 拉取当前筛选条件的云榜单。
+     * requestSequence 用于处理快速切换：只接受最后一次请求的回调，
+     * 防止较慢的旧请求覆盖新筛选结果。
+     */
     private void fetch(String difficulty) {
         if (loading && Objects.equals(difficulty, currentDifficulty)) {
             return;

@@ -46,6 +46,7 @@ public class GameActivity extends AppCompatActivity {
                 int score = data.getInt(BaseGame.KEY_SCORE, 0);
                 String difficulty = data.getString(BaseGame.KEY_DIFFICULTY);
 
+                // GameActivity 在主线程收到消息，用 Intent 启动 ScoreBoardActivity，把分数和难度作为 extra 传过去
                 Intent intent = new Intent(GameActivity.this, ScoreBoardActivity.class);
                 intent.putExtra(ScoreBoardActivity.EXTRA_SCORE, score);
                 intent.putExtra(ScoreBoardActivity.EXTRA_DIFFICULTY, difficulty);
@@ -68,11 +69,13 @@ public class GameActivity extends AppCompatActivity {
             controller.setAppearanceLightNavigationBars(false);
         }
 
+        // 接收 MainActivity 传来的参数
         boolean musicEnabled = getIntent().getBooleanExtra(EXTRA_MUSIC_ENABLED, true);
         MyMediaPlayer.setEnabled(musicEnabled);
         MySoundPool.setEnabled(musicEnabled);
-
         String difficulty = getIntent().getStringExtra(EXTRA_DIFFICULTY);
+
+        // 根据难度创建不同的游戏对象
         BaseGame game;
         if (BaseGame.DIFFICULTY_HARD.equals(difficulty)) {
             game = new HardGame(this);
@@ -81,6 +84,7 @@ public class GameActivity extends AppCompatActivity {
         } else {
             game = new EasyGame(this);
         }
+        // 把游戏画面设置为 Activity 内容
         game.setGameOverHandler(mHandler);
         setContentView(game);
     }

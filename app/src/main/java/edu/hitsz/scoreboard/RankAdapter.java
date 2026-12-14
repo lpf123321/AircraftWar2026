@@ -15,7 +15,7 @@ import edu.hitsz.R;
 import edu.hitsz.record.Record;
 
 /**
- * 排行榜列表适配器。
+ * 排行榜列表适配器，对排行榜列表进行管理
  *
  * <p>使用 BaseAdapter + ViewHolder 复用行 View：
  * convertView 为空时加载 item_rank.xml 并缓存控件，否则直接复用。</p>
@@ -45,15 +45,18 @@ public class RankAdapter extends BaseAdapter {
         this.deleteListener = deleteListener;
     }
 
+    /**ListView 通过它知道要显示多少行*/
     @Override
     public int getCount() {
         return records.size();
     }
 
+    /**返回指定位置的 Record*/
     @Override
     public Record getItem(int position) {
         return records.get(position);
     }
+
 
     @Override
     public long getItemId(int position) {
@@ -64,7 +67,7 @@ public class RankAdapter extends BaseAdapter {
     public View getView(int position, View convertView, ViewGroup parent) {
         ViewHolder holder;
         if (convertView == null) {
-            convertView = inflater.inflate(R.layout.item_rank, parent, false);
+            convertView = inflater.inflate(R.layout.item_rank, parent, false); // 加载单行
             holder = new ViewHolder(convertView);
             convertView.setTag(holder);
         } else {
