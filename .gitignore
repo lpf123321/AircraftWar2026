@@ -1,4 +1,4 @@
-﻿.idea/
+.idea/
 .gradle/
 build/
 local.properties
@@ -7,3 +7,6 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+cloud_rank.db
+cloud_rank.db-shm
+cloud_rank.db-wal

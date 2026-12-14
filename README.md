@@ -25,6 +25,9 @@ Default port: `8888`. To use another port:
 gradlew.bat run --args="9000"
 ```
 
+The same server also starts the cloud leaderboard HTTP service on port `8080`.
+See `CLOUD_API.md` for the endpoints.
+
 ## Step 1 smoke test
 
 The server sends a `CONNECTED` line after a client connects. Send:

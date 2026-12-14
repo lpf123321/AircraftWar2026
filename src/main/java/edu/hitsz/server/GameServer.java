@@ -3,8 +3,8 @@ package edu.hitsz.server;
 /**
  * AircraftWar 独立服务端入口。
  *
- * <p>第一步：在 8888 端口启动 TCP 服务，接受客户端连接。
- * 用法：{@code java -jar server.jar [port]}</p>
+ * <p>启动联机对战 TCP 服务（默认 8888）和云排行榜 HTTP 服务（默认 8080）。
+ * 用法：{@code java -jar server.jar [pvpPort]}</p>
  */
 public final class GameServer {
 
@@ -23,11 +23,29 @@ public final class GameServer {
         }
 
         PvpServer server = new PvpServer(port);
+
+        CloudRankHttpServer cloudServer = null;
+        try {
+            cloudServer = new CloudRankHttpServer(
+                    CloudRankHttpServer.DEFAULT_PORT,
+                    CloudRankHttpServer.DEFAULT_DATABASE);
+            cloudServer.start();
+        } catch (Exception e) {
+            System.err.println("[cloud] failed to start: " + e.getMessage());
+            e.printStackTrace();
+        }
+
+        CloudRankHttpServer finalCloudServer = cloudServer;
         // 注册 JVM 关闭钩子
-        Runtime.getRuntime().addShutdownHook(new Thread(server::stop, "server-shutdown"));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            server.stop();
+            if (finalCloudServer != null) {
+                finalCloudServer.stop();
+            }
+        }, "server-shutdown"));
 
         try {
-            server.start(); // 调用start进入accept循环
+            server.start(); // 调用 start 进入 accept 循环
         } catch (Exception e) {
             System.err.println("[server] failed to start: " + e.getMessage());
             e.printStackTrace();

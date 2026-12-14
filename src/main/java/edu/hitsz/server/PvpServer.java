@@ -9,10 +9,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * AircraftWar 联机对战 TCP 服务端骨架。
+ * AircraftWar 联机对战 TCP 服务端。
  *
- * <p>第一步只接受连接并支持 PING/PONG 握手；
- * 配对、分数转发和结算在第二步实现。</p>
+ * <p>负责接受客户端连接，并把配对和消息处理交给 {@link MatchManager}。</p>
  */
 public final class PvpServer {
 
